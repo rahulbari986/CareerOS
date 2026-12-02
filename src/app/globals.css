@@ -1,0 +1,165 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-sans: "Inter", "Geist", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Iowan Old Style", "Georgia", "Palatino Linotype", "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  :root {
+    --background: #F7F6F2;
+    --foreground: #252923;
+    --surface: #FFFFFF;
+    --surface-subtle: #EEEDE7;
+    --card: rgba(255, 255, 255, 0.92);
+    --card-foreground: #252923;
+    --popover: #FFFFFF;
+    --popover-foreground: #252923;
+    --primary: #246B50;
+    --primary-hover: #1D5741;
+    --primary-foreground: #F7F6F2;
+    --secondary: #EEEDE7;
+    --secondary-foreground: #252923;
+    --muted: #EEEDE7;
+    --muted-foreground: #73766F;
+    --accent: #D77B58;
+    --accent-foreground: #FFFFFF;
+    --highlight: #C8D98A;
+    --highlight-foreground: #252923;
+    --graphite-panel: #252923;
+    --graphite-foreground: #F7F6F2;
+    --graphite-muted: #B6B9B0;
+    --border: #DEDED6;
+    --input: #DEDED6;
+    --ring: #246B50;
+    --radius-control: 0.5rem;
+    --radius-card: 0.75rem;
+    --shadow-card: 0 1px 2px rgba(37, 41, 35, 0.04);
+    --duration-fast: 150ms;
+    --z-header: 30;
+    --z-modal: 50;
+  }
+
+  .dark {
+    --background: #1B1E19;
+    --foreground: #F7F6F2;
+    --surface: #252923;
+    --surface-subtle: #20241E;
+    --card: rgba(37, 41, 35, 0.92);
+    --card-foreground: #F7F6F2;
+    --popover: #252923;
+    --popover-foreground: #F7F6F2;
+    --primary: #348C6A;
+    --primary-hover: #246B50;
+    --primary-foreground: #F7F6F2;
+    --secondary: #2E332B;
+    --secondary-foreground: #F7F6F2;
+    --muted: #2A2E27;
+    --muted-foreground: #A8ACA2;
+    --accent: #D77B58;
+    --accent-foreground: #1B1E19;
+    --highlight: #C8D98A;
+    --highlight-foreground: #1B1E19;
+    --graphite-panel: #141713;
+    --graphite-foreground: #F7F6F2;
+    --graphite-muted: #A8ACA2;
+    --border: #383D34;
+    --input: #3D4239;
+    --ring: #348C6A;
+  }
+
+  * {
+    border-color: var(--border);
+  }
+
+  html,
+  body {
+    min-height: 100%;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-feature-settings: "rlig" 1, "calt" 1;
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+}
+
+.careeros-bg {
+  background-color: var(--background);
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+  letter-spacing: -0.015em;
+}
+
+.surface-card,
+.glass-card {
+  background: var(--card);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(37, 41, 35, 0.04);
+}
+
+.surface-card-hover,
+.glass-card-hover {
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.surface-card-hover:hover,
+.glass-card-hover:hover {
+  border-color: rgba(36, 107, 80, 0.42);
+  box-shadow: 0 6px 18px -8px rgba(37, 41, 35, 0.12);
+}
+
+.surface-stone {
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.surface-graphite {
+  background-color: var(--graphite-panel);
+  color: var(--graphite-foreground);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 28px -12px rgba(20, 23, 19, 0.38);
+}
+
+.glass-panel {
+  background: var(--popover);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+}
+
+/* Subtle editorial scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(115, 118, 111, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(115, 118, 111, 0.48);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
