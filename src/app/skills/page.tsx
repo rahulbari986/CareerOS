@@ -58,6 +58,7 @@ const SkillRadarChart = dynamic(
     ssr: false,
     loading: () => (
       <div
+        role="status"
         className="h-72 w-full animate-pulse rounded-lg bg-[var(--surface-subtle)]"
         aria-label="Loading proficiency radar chart"
       />
@@ -74,6 +75,7 @@ const SkillComparisonBarChart = dynamic(
     ssr: false,
     loading: () => (
       <div
+        role="status"
         className="h-72 w-full animate-pulse rounded-lg bg-[var(--surface-subtle)]"
         aria-label="Loading skill comparison chart"
       />

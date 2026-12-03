@@ -1,6 +1,8 @@
 import type {
   ApplicationStatus,
   CareerOSState,
+  CareerRoadmap,
+  LearningResourceItem,
   ProjectStatus,
   RoadmapTask,
   RoadmapTaskCategory,
@@ -8,6 +10,38 @@ import type {
   StudentProfile,
 } from "@/types/career";
 import { recalculateSkillGap } from "@/utils/metrics";
+
+/**
+ * Locates the best incomplete roadmap task matching a learning resource by
+ * explicit link ID or covered skill name so resource completion syncs progress.
+ */
+export function findMatchingRoadmapTaskForResource(
+  roadmap: CareerRoadmap | null,
+  resource: Pick<LearningResourceItem, "relatedRoadmapTaskId" | "skillCovered">
+): RoadmapTask | undefined {
+  if (!roadmap) return undefined;
+  const allTasks = roadmap.phases
+    .flatMap((p) => p.weeks)
+    .flatMap((w) => w.tasks);
+
+  if (resource.relatedRoadmapTaskId) {
+    const exact = allTasks.find(
+      (t) => t.id === resource.relatedRoadmapTaskId && !t.completed
+    );
+    if (exact) return exact;
+  }
+
+  const skillLower = resource.skillCovered.toLowerCase();
+  return allTasks.find(
+    (t) =>
+      !t.completed &&
+      t.relatedSkill &&
+      (t.relatedSkill.toLowerCase() === skillLower ||
+        t.relatedSkill.toLowerCase().includes(skillLower) ||
+        skillLower.includes(t.relatedSkill.toLowerCase())) &&
+      (t.category === "Learning" || !resource.relatedRoadmapTaskId)
+  );
+}
 
 /**
  * Pure domain state reducer adding a personal or agent-confirmed roadmap task

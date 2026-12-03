@@ -359,5 +359,127 @@ describe("Live Gemini execution, schema repair & sanitized fallback", () => {
       )
     );
     expect(((await resumeErr.json()) as { mode: string }).mode).toBe("demo");
+
+    // 7. Live practice (generate + evaluate), live resume (review + mock question + mock eval) & malformed JSON fallback
+    vi.spyOn(aiClient, "createGeminiClient").mockReturnValue({
+      models: {
+        generateContent: vi.fn().mockResolvedValue({
+          text: JSON.stringify({
+            title: "Type-Safe API Handler",
+            prompt: "Validate incoming payload and handle malformed JSON.",
+            hints: ["Use Zod safeParse"],
+            durationMinutes: 20,
+          }),
+        }),
+      },
+    } as never);
+    const practiceGenLive = await practicePost(
+      makeReq(
+        "/api/ai/practice",
+        {
+          action: "generate",
+          profile: demo.profile,
+          skill: "TypeScript",
+          proficiency: 70,
+          activityType: "coding_challenge",
+          difficulty: "intermediate",
+        },
+        "203.0.113.28"
+      )
+    );
+    expect(((await practiceGenLive.json()) as { mode: string }).mode).toBe("live");
+
+    vi.spyOn(aiClient, "createGeminiClient").mockReturnValue({
+      models: {
+        generateContent: vi.fn().mockResolvedValue({
+          text: JSON.stringify({
+            scorePercent: 88,
+            passed: true,
+            evaluationSummary: "Solid input validation.",
+            explanation: "Correctly rejects malformed bodies.",
+            correctApproach: "Check payload byte length and parse safely.",
+            areasForImprovement: ["Log structured metrics"],
+            recommendedNextExercise: "Add rate limiting tests",
+            suggestedProficiency: 95,
+          }),
+        }),
+      },
+    } as never);
+    const practiceEvalLive = await practicePost(
+      makeReq(
+        "/api/ai/practice",
+        {
+          action: "evaluate",
+          profile: demo.profile,
+          skill: "TypeScript",
+          proficiency: 70,
+          activityType: "coding_challenge",
+          difficulty: "intermediate",
+          title: "Type-Safe API Handler",
+          prompt: "Validate JSON",
+          studentAnswer: "Use Zod safeParse and handle errors with 400 status.",
+        },
+        "203.0.113.29"
+      )
+    );
+    const evalLiveJson = (await practiceEvalLive.json()) as {
+      mode: string;
+      evaluation: { suggestedProficiency?: number; proficiencyConfirmed: boolean };
+    };
+    expect(evalLiveJson.mode).toBe("live");
+    // Proficiency suggestion must remain bounded (+10 max) and require user confirmation
+    expect(evalLiveJson.evaluation.suggestedProficiency).toBeLessThanOrEqual(80);
+    expect(evalLiveJson.evaluation.proficiencyConfirmed).toBe(false);
+
+    vi.spyOn(aiClient, "createGeminiClient").mockReturnValue({
+      models: {
+        generateContent: vi.fn().mockResolvedValue({
+          text: JSON.stringify({
+            clarityScore: 4,
+            correctnessScore: 5,
+            depthScore: 4,
+            strengths: ["Clear architectural framing"],
+            improvements: ["Quantify p95 latency"],
+            suggestedAnswer: "Explain request coalescing and caching.",
+          }),
+        }),
+      },
+    } as never);
+    const interviewEvalLive = await resumePost(
+      makeReq(
+        "/api/ai/resume",
+        {
+          action: "evaluate_answer",
+          profile: demo.profile,
+          targetRole: "Backend Engineer",
+          difficulty: "intermediate",
+          question: "How do you prevent cascading failures?",
+          studentAnswer: "Use timeouts, bounded retries with jitter, and circuit breakers.",
+        },
+        "203.0.113.30"
+      )
+    );
+    expect(((await interviewEvalLive.json()) as { mode: string }).mode).toBe("live");
+
+    // Malformed Gemini JSON falls back to Demo cleanly without 500
+    vi.spyOn(aiClient, "createGeminiClient").mockReturnValue({
+      models: {
+        generateContent: vi.fn().mockResolvedValue({ text: "{broken-json" }),
+      },
+    } as never);
+    const malformedResume = await resumePost(
+      makeReq(
+        "/api/ai/resume",
+        {
+          action: "review_resume",
+          profile: demo.profile,
+          targetRole: "AI Full-Stack Engineer",
+          resumeText: "Built production APIs and React dashboards with automated testing.",
+        },
+        "203.0.113.31"
+      )
+    );
+    expect(malformedResume.status).toBe(200);
+    expect(((await malformedResume.json()) as { mode: string }).mode).toBe("demo");
   });
 });

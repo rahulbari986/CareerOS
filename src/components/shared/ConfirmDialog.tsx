@@ -41,7 +41,7 @@ export function ConfirmDialog({
           <div className="flex items-start gap-3">
             {variant === "destructive" && (
               <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D77B58]/40 bg-[#D77B58]/10 text-[#A54F30] dark:text-[#F09D7D]">
-                <AlertTriangle className="h-4 w-4" />
+                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
               </span>
             )}
             <div className="space-y-1.5">

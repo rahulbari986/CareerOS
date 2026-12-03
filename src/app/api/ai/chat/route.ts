@@ -3,8 +3,8 @@ import { Type } from "@google/genai";
 import { z } from "zod";
 import {
   createGeminiClient,
+  executeGeminiJson,
   getAIMode,
-  getGeminiModel,
 } from "@/services/ai/client";
 import { buildCareerAgentChatPrompt } from "@/services/ai/prompts";
 import { profileSchema } from "@/services/ai/schemas";
@@ -151,9 +151,9 @@ export async function POST(request: NextRequest) {
 
     if (mode === "live" && client) {
       try {
-        const response = await client.models.generateContent({
-          model: getGeminiModel(),
-          contents: buildCareerAgentChatPrompt(
+        const rawJson = await executeGeminiJson<unknown>(
+          client,
+          buildCareerAgentChatPrompt(
             {
               profile,
               assessment,
@@ -168,98 +168,94 @@ export async function POST(request: NextRequest) {
             message,
             history
           ),
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                reply: { type: Type.STRING },
-                suggestedActions: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      label: { type: Type.STRING },
-                      route: {
-                        type: Type.STRING,
-                        enum: [
-                          "/dashboard",
-                          "/profile",
-                          "/skills",
-                          "/roadmap",
-                          "/projects",
-                          "/opportunities",
-                          "/learning",
-                          "/agent",
-                        ],
-                      },
+          {
+            type: Type.OBJECT,
+            properties: {
+              reply: { type: Type.STRING },
+              suggestedActions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    label: { type: Type.STRING },
+                    route: {
+                      type: Type.STRING,
+                      enum: [
+                        "/dashboard",
+                        "/profile",
+                        "/skills",
+                        "/roadmap",
+                        "/projects",
+                        "/opportunities",
+                        "/learning",
+                        "/agent",
+                      ],
                     },
-                    required: ["label", "route"],
                   },
-                },
-                proposedActions: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      type: {
-                        type: Type.STRING,
-                        enum: [
-                          "add_roadmap_task",
-                          "update_project_status",
-                          "update_skill_proficiency",
-                          "update_application_status",
-                        ],
-                      },
-                      title: { type: Type.STRING },
-                      summary: { type: Type.STRING },
-                      targetRoute: {
-                        type: Type.STRING,
-                        enum: [
-                          "/skills",
-                          "/roadmap",
-                          "/projects",
-                          "/opportunities",
-                        ],
-                      },
-                      weekNumber: { type: Type.INTEGER },
-                      taskTitle: { type: Type.STRING },
-                      taskDescription: { type: Type.STRING },
-                      estimatedMinutes: { type: Type.NUMBER },
-                      relatedSkill: { type: Type.STRING },
-                      projectId: { type: Type.STRING },
-                      projectStatus: {
-                        type: Type.STRING,
-                        enum: ["idea", "in_progress", "completed"],
-                      },
-                      skillName: { type: Type.STRING },
-                      skillLevel: { type: Type.NUMBER },
-                      opportunityId: { type: Type.STRING },
-                      applicationStatus: {
-                        type: Type.STRING,
-                        enum: [
-                          "Interested",
-                          "Saved",
-                          "Applied",
-                          "Assessment",
-                          "Interview",
-                          "Selected",
-                          "Rejected",
-                        ],
-                      },
-                    },
-                    required: ["type", "title", "summary", "targetRoute"],
-                  },
+                  required: ["label", "route"],
                 },
               },
-              required: ["reply"],
+              proposedActions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    type: {
+                      type: Type.STRING,
+                      enum: [
+                        "add_roadmap_task",
+                        "update_project_status",
+                        "update_skill_proficiency",
+                        "update_application_status",
+                      ],
+                    },
+                    title: { type: Type.STRING },
+                    summary: { type: Type.STRING },
+                    targetRoute: {
+                      type: Type.STRING,
+                      enum: [
+                        "/skills",
+                        "/roadmap",
+                        "/projects",
+                        "/opportunities",
+                      ],
+                    },
+                    weekNumber: { type: Type.INTEGER },
+                    taskTitle: { type: Type.STRING },
+                    taskDescription: { type: Type.STRING },
+                    estimatedMinutes: { type: Type.NUMBER },
+                    relatedSkill: { type: Type.STRING },
+                    projectId: { type: Type.STRING },
+                    projectStatus: {
+                      type: Type.STRING,
+                      enum: ["idea", "in_progress", "completed"],
+                    },
+                    skillName: { type: Type.STRING },
+                    skillLevel: { type: Type.NUMBER },
+                    opportunityId: { type: Type.STRING },
+                    applicationStatus: {
+                      type: Type.STRING,
+                      enum: [
+                        "Interested",
+                        "Saved",
+                        "Applied",
+                        "Assessment",
+                        "Interview",
+                        "Selected",
+                        "Rejected",
+                      ],
+                    },
+                  },
+                  required: ["type", "title", "summary", "targetRoute"],
+                },
+              },
             },
-          },
-        });
+            required: ["reply"],
+          }
+        );
 
-        const text = response.text;
-        if (text) {
-          const validated = chatOutputSchema.safeParse(JSON.parse(text));
+        if (rawJson) {
+          const validated = chatOutputSchema.safeParse(rawJson);
           if (validated.success) {
             const validProjectIds = new Set(projects.map((pr) => pr.id));
             const validOpportunityIds = new Set(opportunities.map((op) => op.id));

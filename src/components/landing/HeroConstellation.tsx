@@ -625,7 +625,7 @@ export function HeroConstellation() {
               onClick={() => setSelectedId(node.id)}
               onMouseEnter={() => setHoveredId(node.id)}
               onMouseLeave={() => setHoveredId(null)}
-              className={`rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer ${
+              className={`min-h-[28px] rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8D98A] ${
                 active
                   ? "border-[#C8D98A]/60 bg-[#246B50]/35 text-[#F7F6F2] font-medium"
                   : "border-[#F7F6F2]/12 bg-[#151914] text-[#9EA397] hover:border-[#F7F6F2]/30 hover:text-[#F7F6F2]"

@@ -3,8 +3,8 @@ import { Type } from "@google/genai";
 import { z } from "zod";
 import {
   createGeminiClient,
+  executeGeminiJson,
   getAIMode,
-  getGeminiModel,
 } from "@/services/ai/client";
 import { buildRoadmapPrompt } from "@/services/ai/prompts";
 import { profileSchema } from "@/services/ai/schemas";
@@ -275,22 +275,17 @@ export async function POST(request: NextRequest) {
               ? basePrompt
               : `${basePrompt}\n\nREPAIR INSTRUCTION: Your previous response failed schema validation (${lastValidationError}). Return strictly 3 phases (monthNumber 1, 2, 3) with 12-13 weeks total and all required fields.`;
 
-          const response = await client.models.generateContent({
-            model: getGeminiModel(),
-            contents: promptToSend,
-            config: {
-              responseMimeType: "application/json",
-              responseSchema: ROADMAP_RESPONSE_SCHEMA,
-            },
-          });
+          const rawJson = await executeGeminiJson<unknown>(
+            client,
+            promptToSend,
+            ROADMAP_RESPONSE_SCHEMA
+          );
 
-          const text = response.text;
-          if (!text) {
+          if (!rawJson) {
             lastValidationError = "Empty response text from Gemini";
             continue;
           }
 
-          const rawJson = JSON.parse(text) as unknown;
           const validated = generatedRoadmapOutputSchema.safeParse(rawJson);
 
           if (!validated.success) {

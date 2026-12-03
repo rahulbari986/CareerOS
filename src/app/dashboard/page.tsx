@@ -34,6 +34,7 @@ const ReadinessChart = dynamic(
     ssr: false,
     loading: () => (
       <div
+        role="status"
         className="h-60 w-full animate-pulse rounded-lg bg-[var(--surface-subtle)]"
         aria-label="Loading skill readiness chart"
       />
@@ -266,7 +267,10 @@ export default function DashboardPage() {
       </nav>
 
       {/* Top KPI Row — Functional Asymmetric Grid */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-labelledby="dashboard-metrics-heading">
+        <h2 id="dashboard-metrics-heading" className="sr-only">
+          Career Readiness Metrics
+        </h2>
         <Card interactive className="sm:col-span-2 xl:col-span-1">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
@@ -360,7 +364,7 @@ export default function DashboardPage() {
       {/* Main Asymmetric Content Grid (7 cols left / 5 cols right on xl) */}
       <section className="grid gap-6 xl:grid-cols-12">
         {/* Left Column (7 cols): Functional Skill Telemetry + Weekly Tasks */}
-        <div className="xl:col-span-7 space-y-6">
+        <div className="xl:col-span-7 min-w-0 space-y-6">
           <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-4">
               <div>
@@ -443,7 +447,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Right Column (5 cols): Selective Dark Graphite AI Insight Panel + Next Actions + Opportunities */}
-        <div className="xl:col-span-5 space-y-6">
+        <div className="xl:col-span-5 min-w-0 space-y-6">
           {/* Dark Graphite AI Recommendations Panel */}
           <Card tone="graphite">
             <CardHeader>

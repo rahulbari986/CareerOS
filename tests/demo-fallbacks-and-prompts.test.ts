@@ -199,4 +199,76 @@ describe("Demo data, prompt builders & deterministic AI fallback suite", () => {
     expect(practiceEval.scorePercent).toBeGreaterThanOrEqual(0);
     expect(practiceEval.disclaimer).toContain("official certification");
   });
+
+  it("adapts recommendations, gaps, roadmaps, and opportunity fit when student profile or goal changes", () => {
+    const base = createDemoState();
+
+    const mlProfile = structuredClone(base.profile);
+    mlProfile.careerGoal = "ML / AI Engineer";
+    mlProfile.technicalSkills = [
+      { name: "Python", proficiency: 75, category: "technical" },
+      { name: "PyTorch", proficiency: 35, category: "technical" },
+    ];
+
+    const cloudProfile = structuredClone(base.profile);
+    cloudProfile.careerGoal = "Cloud & DevOps Engineer";
+    cloudProfile.technicalSkills = [
+      { name: "Docker", proficiency: 70, category: "technical" },
+      { name: "Kubernetes", proficiency: 25, category: "technical" },
+    ];
+
+    const mlRecs = generateDemoCareerRecommendations(mlProfile);
+    const cloudRecs = generateDemoCareerRecommendations(cloudProfile);
+    expect(mlRecs.map((r) => r.title)).not.toEqual(cloudRecs.map((r) => r.title));
+
+    const mlGap = generateDemoSkillGapAnalysis(mlProfile, null);
+    const cloudGap = generateDemoSkillGapAnalysis(cloudProfile, null);
+    expect(mlGap.items.map((i) => i.skill)).not.toEqual(cloudGap.items.map((i) => i.skill));
+
+    const mlRoadmap = generateDemoRoadmap({
+      profile: mlProfile,
+      skillGap: mlGap,
+      projects: [],
+      weeklyHoursBudget: 14,
+      preservedCompletedTasks: [],
+    });
+    expect(mlRoadmap.weeklyHoursBudget).toBe(14);
+    expect(mlRoadmap.targetCareer).toBe("ML / AI Engineer");
+
+    const mlProjects = generateDemoProjects({
+      profile: mlProfile,
+      skillGap: mlGap,
+      existingProjects: [],
+    });
+    const cloudProjects = generateDemoProjects({
+      profile: cloudProfile,
+      skillGap: cloudGap,
+      existingProjects: [],
+    });
+    expect(mlProjects[0]?.title).not.toBe(cloudProjects[0]?.title);
+
+    const mlLearn = generateDemoLearningRecommendations({
+      profile: mlProfile,
+      skillGap: mlGap,
+    });
+    expect(mlLearn.recommendations.length).toBeGreaterThan(0);
+
+    const targetedOpp = {
+      ...base.opportunities[0]!,
+      tags: ["Python", "PyTorch", "MLOps"],
+    };
+    const mlFit = generateDemoOpportunityFit({
+      profile: mlProfile,
+      skillGap: mlGap,
+      opportunity: targetedOpp,
+    });
+    const cloudFit = generateDemoOpportunityFit({
+      profile: cloudProfile,
+      skillGap: cloudGap,
+      opportunity: targetedOpp,
+    });
+    expect(mlFit.matchingSkills.length).toBeGreaterThanOrEqual(
+      cloudFit.matchingSkills.length
+    );
+  });
 });

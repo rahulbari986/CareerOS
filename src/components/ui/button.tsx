@@ -17,7 +17,7 @@ const buttonVariants = cva(
         ghost:
           "text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]",
         terracotta:
-          "bg-[#D77B58] text-white hover:bg-[#C46B49]",
+          "bg-[#B8522E] text-white hover:bg-[#9E4425]",
         destructive:
           "bg-rose-700 text-white hover:bg-rose-800",
       },

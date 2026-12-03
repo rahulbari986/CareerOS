@@ -15,7 +15,7 @@ function ProfilePageContent() {
   const searchParams = useSearchParams();
   const activeTab =
     searchParams.get("tab") === "discovery" ? "discovery" : "onboarding";
-  const { state, resetCounter } = useCareerOS();
+  const { state, isHydrated, resetCounter } = useCareerOS();
 
   function setTab(nextTab: string) {
     router.replace(
@@ -56,7 +56,7 @@ function ProfilePageContent() {
 
         <TabsContent value="onboarding">
           <ProfileOnboardingForm
-            key={resetCounter}
+            key={`${resetCounter}-${isHydrated ? "hydrated" : "boot"}`}
             onGoToDiscovery={() => setTab("discovery")}
           />
         </TabsContent>

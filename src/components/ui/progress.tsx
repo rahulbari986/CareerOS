@@ -13,6 +13,11 @@ const Progress = React.forwardRef<
   <ProgressPrimitive.Root
     ref={ref}
     value={value}
+    aria-label={
+      props["aria-labelledby"]
+        ? undefined
+        : (props["aria-label"] ?? "Completion progress")
+    }
     className={cn(
       "relative h-2 w-full overflow-hidden rounded-full bg-[var(--secondary)] border border-[var(--border)]/60",
       className

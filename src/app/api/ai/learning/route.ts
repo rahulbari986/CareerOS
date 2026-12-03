@@ -3,8 +3,8 @@ import { Type } from "@google/genai";
 import { z } from "zod";
 import {
   createGeminiClient,
+  executeGeminiJson,
   getAIMode,
-  getGeminiModel,
 } from "@/services/ai/client";
 import { profileSchema } from "@/services/ai/schemas";
 import { buildLearningRecommendationsPrompt } from "@/services/ai/prompts";
@@ -137,9 +137,9 @@ export async function POST(request: NextRequest) {
 
     if (mode === "live" && client) {
       try {
-        const response = await client.models.generateContent({
-          model: getGeminiModel(),
-          contents: buildLearningRecommendationsPrompt(
+        const rawJson = await executeGeminiJson<unknown>(
+          client,
+          buildLearningRecommendationsPrompt(
             {
               profile,
               assessment,
@@ -151,63 +151,59 @@ export async function POST(request: NextRequest) {
             },
             { focusSkill, focusProject }
           ),
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                insufficientContext: { type: Type.BOOLEAN },
-                missingInformationPrompt: { type: Type.STRING },
-                recommendations: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      skillCovered: { type: Type.STRING },
-                      description: { type: Type.STRING },
-                      format: {
-                        type: Type.STRING,
-                        enum: [
-                          "Documentation",
-                          "Video",
-                          "Course",
-                          "Tutorial",
-                          "Practice",
-                        ],
-                      },
-                      difficulty: {
-                        type: Type.STRING,
-                        enum: ["beginner", "intermediate", "advanced"],
-                      },
-                      estimatedMinutes: { type: Type.NUMBER },
-                      whyRecommended: { type: Type.STRING },
-                      sourceUrl: { type: Type.STRING },
-                      searchSuggestion: { type: Type.STRING },
-                      relatedRoadmapTaskId: { type: Type.STRING },
-                      relatedProjectId: { type: Type.STRING },
+          {
+            type: Type.OBJECT,
+            properties: {
+              insufficientContext: { type: Type.BOOLEAN },
+              missingInformationPrompt: { type: Type.STRING },
+              recommendations: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    skillCovered: { type: Type.STRING },
+                    description: { type: Type.STRING },
+                    format: {
+                      type: Type.STRING,
+                      enum: [
+                        "Documentation",
+                        "Video",
+                        "Course",
+                        "Tutorial",
+                        "Practice",
+                      ],
                     },
-                    required: [
-                      "title",
-                      "skillCovered",
-                      "description",
-                      "format",
-                      "difficulty",
-                      "estimatedMinutes",
-                      "whyRecommended",
-                      "searchSuggestion",
-                    ],
+                    difficulty: {
+                      type: Type.STRING,
+                      enum: ["beginner", "intermediate", "advanced"],
+                    },
+                    estimatedMinutes: { type: Type.NUMBER },
+                    whyRecommended: { type: Type.STRING },
+                    sourceUrl: { type: Type.STRING },
+                    searchSuggestion: { type: Type.STRING },
+                    relatedRoadmapTaskId: { type: Type.STRING },
+                    relatedProjectId: { type: Type.STRING },
                   },
+                  required: [
+                    "title",
+                    "skillCovered",
+                    "description",
+                    "format",
+                    "difficulty",
+                    "estimatedMinutes",
+                    "whyRecommended",
+                    "searchSuggestion",
+                  ],
                 },
               },
-              required: ["insufficientContext", "recommendations"],
             },
-          },
-        });
+            required: ["insufficientContext", "recommendations"],
+          }
+        );
 
-        const text = response.text;
-        if (text) {
-          const validated = learningOutputSchema.safeParse(JSON.parse(text));
+        if (rawJson) {
+          const validated = learningOutputSchema.safeParse(rawJson);
           if (validated.success) {
             if (validated.data.insufficientContext) {
               return NextResponse.json({

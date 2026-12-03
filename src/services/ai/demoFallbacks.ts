@@ -33,11 +33,16 @@ import {
 export function generateDemoCareerRecommendations(
   profile: StudentProfile
 ): CareerRecommendation[] {
+  const goalText = profile.careerGoal.toLowerCase();
+  const skillsText = profile.technicalSkills
+    .map((s) => s.name.toLowerCase())
+    .join(" ");
   const domainsText = [
+    goalText,
     ...profile.preferredDomains,
     ...profile.interests,
     ...profile.subjects,
-    profile.careerGoal,
+    skillsText,
   ]
     .join(" ")
     .toLowerCase();
@@ -50,18 +55,90 @@ export function generateDemoCareerRecommendations(
   const skillSummary =
     topSkills.length > 0 ? topSkills.join(", ") : "foundational problem-solving";
 
+  const isCloudOrDevOps =
+    /\b(cloud|devops|sre|platform|infrastructure|kubernetes)\b/.test(goalText) ||
+    (!goalText.includes("full-stack") &&
+      (skillsText.includes("kubernetes") || domainsText.includes("devops")));
+
   const isDataFocused =
-    domainsText.includes("data") ||
-    domainsText.includes("analytics") ||
-    domainsText.includes("ml") ||
-    domainsText.includes("machine learning");
+    /\b(ml|machine learning|data|analytics|ai engineer)\b/.test(goalText) ||
+    ((domainsText.includes("data") ||
+      domainsText.includes("analytics") ||
+      domainsText.includes("ml") ||
+      domainsText.includes("machine learning")) &&
+      !goalText.includes("full-stack"));
 
   const isDesignOrProduct =
-    domainsText.includes("design") ||
-    domainsText.includes("ux") ||
-    domainsText.includes("product");
+    /\b(design|ux|ui|product)\b/.test(goalText) ||
+    ((domainsText.includes("design") ||
+      domainsText.includes("ux") ||
+      domainsText.includes("product")) &&
+      !domainsText.includes("cloud"));
 
-  if (isDataFocused && !domainsText.includes("full-stack")) {
+  if (isCloudOrDevOps) {
+    return [
+      {
+        id: "cloud-platform-engineer",
+        title: "Cloud & Platform Engineer",
+        matchScore: 93,
+        explanation: `Directly matches your target direction and strengths in ${skillSummary}. Focuses on reliable CI/CD, containers, and cloud observability.`,
+        requiredSkills: [
+          "Docker & Containers",
+          "Kubernetes Orchestration",
+          "CI/CD & GitHub Actions",
+          "Terraform / IaC",
+          "Observability & Security",
+        ],
+        estimatedTimeline: "3-4 months to internship readiness",
+        learningPathSummary: [
+          "Containerize multi-service apps with hardened Dockerfiles",
+          "Build automated deployment & rollback workflows with GitHub Actions",
+          "Instrument health checks, rate limiting, and structured logs",
+        ],
+      },
+      {
+        id: "site-reliability-engineer",
+        title: "Site Reliability Engineer (SRE)",
+        matchScore: 86,
+        explanation: `Builds on your ${profile.branch} foundation and ${skillSummary} to harden latency, reliability SLAs, and incident automation.`,
+        requiredSkills: [
+          "Linux & Networking",
+          "Kubernetes & Cloud Run",
+          "Distributed Tracing & SLIs",
+          "Python / Go Scripting",
+          "Automated Testing",
+        ],
+        estimatedTimeline: "3 months",
+        learningPathSummary: [
+          "Define SLO error budgets and load-test API endpoints",
+          "Automate canary checks and zero-downtime releases",
+          "Document runbooks for common production failure modes",
+        ],
+      },
+      {
+        id: "backend-api-engineer",
+        title: "Backend & Distributed API Engineer",
+        matchScore: 81,
+        explanation:
+          "Pairs infrastructure fluency with high-throughput API validation, queues, and database performance engineering.",
+        requiredSkills: [
+          "TypeScript / Go / Python APIs",
+          "SQL & Indexing",
+          "Redis & Background Queues",
+          "API Security & Rate Limiting",
+          "Automated Integration Tests",
+        ],
+        estimatedTimeline: "3 months",
+        learningPathSummary: [
+          "Design idempotent REST endpoints with strict schema validation",
+          "Benchmark PostgreSQL queries and add read-heavy caching",
+          "Deploy containerized services behind health probes",
+        ],
+      },
+    ];
+  }
+
+  if (isDataFocused) {
     return [
       {
         id: "applied-ml-engineer",
@@ -124,7 +201,7 @@ export function generateDemoCareerRecommendations(
     ];
   }
 
-  if (isDesignOrProduct && !domainsText.includes("cloud")) {
+  if (isDesignOrProduct) {
     return [
       {
         id: "product-engineer",

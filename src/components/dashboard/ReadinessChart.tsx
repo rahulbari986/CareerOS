@@ -96,7 +96,7 @@ export function ReadinessChart({ items }: ReadinessChartProps) {
                     ? "#246B50"
                     : entry.gap >= 25
                       ? "#D77B58"
-                      : "#73766F"
+                      : "#5B5E57"
                 }
               />
             ))}

@@ -3,8 +3,8 @@ import { Type } from "@google/genai";
 import { z } from "zod";
 import {
   createGeminiClient,
+  executeGeminiJson,
   getAIMode,
-  getGeminiModel,
 } from "@/services/ai/client";
 import {
   buildMockInterviewEvalPrompt,
@@ -126,58 +126,54 @@ export async function POST(request: NextRequest) {
       const roadmap = (data.roadmap ?? null) as CareerRoadmap | null;
       if (mode === "live" && client) {
         try {
-          const response = await client.models.generateContent({
-            model: getGeminiModel(),
-            contents: buildResumeReviewPrompt(
+          const rawJson = await executeGeminiJson<unknown>(
+            client,
+            buildResumeReviewPrompt(
               { profile, skillGap, roadmap, projects },
               data.resumeText,
               data.targetRole
             ),
-            config: {
-              responseMimeType: "application/json",
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  overallSummary: { type: Type.STRING },
-                  strengths: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
-                  missingSkills: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
-                  weakDescriptions: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
-                  improvedBullets: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        original: { type: Type.STRING },
-                        improved: { type: Type.STRING },
-                        reason: { type: Type.STRING },
-                      },
-                      required: ["original", "improved", "reason"],
+            {
+              type: Type.OBJECT,
+              properties: {
+                overallSummary: { type: Type.STRING },
+                strengths: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                missingSkills: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                weakDescriptions: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                improvedBullets: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      original: { type: Type.STRING },
+                      improved: { type: Type.STRING },
+                      reason: { type: Type.STRING },
                     },
+                    required: ["original", "improved", "reason"],
                   },
                 },
-                required: [
-                  "overallSummary",
-                  "strengths",
-                  "missingSkills",
-                  "weakDescriptions",
-                  "improvedBullets",
-                ],
               },
-            },
-          });
+              required: [
+                "overallSummary",
+                "strengths",
+                "missingSkills",
+                "weakDescriptions",
+                "improvedBullets",
+              ],
+            }
+          );
 
-          const text = response.text;
-          if (text) {
-            const validated = resumeOutputSchema.safeParse(JSON.parse(text));
+          if (rawJson) {
+            const validated = resumeOutputSchema.safeParse(rawJson);
             if (validated.success) {
               const review: ResumeReviewResult = {
                 targetRole: data.targetRole,
@@ -219,31 +215,27 @@ export async function POST(request: NextRequest) {
       const assessment = (data.assessment ?? null) as CareerAssessment | null;
       if (mode === "live" && client) {
         try {
-          const response = await client.models.generateContent({
-            model: getGeminiModel(),
-            contents: buildMockInterviewQuestionPrompt(
+          const rawJson = await executeGeminiJson<unknown>(
+            client,
+            buildMockInterviewQuestionPrompt(
               { profile, assessment, skillGap, projects },
               data.targetRole,
               data.difficulty,
               data.questionType,
               data.previousQuestions ?? []
             ),
-            config: {
-              responseMimeType: "application/json",
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  question: { type: Type.STRING },
-                  focusArea: { type: Type.STRING },
-                },
-                required: ["question", "focusArea"],
+            {
+              type: Type.OBJECT,
+              properties: {
+                question: { type: Type.STRING },
+                focusArea: { type: Type.STRING },
               },
-            },
-          });
+              required: ["question", "focusArea"],
+            }
+          );
 
-          const text = response.text;
-          if (text) {
-            const validated = questionOutputSchema.safeParse(JSON.parse(text));
+          if (rawJson) {
+            const validated = questionOutputSchema.safeParse(rawJson);
             if (validated.success) {
               return NextResponse.json({
                 mode: "live",
@@ -270,48 +262,44 @@ export async function POST(request: NextRequest) {
     // evaluate_answer
     if (mode === "live" && client) {
       try {
-        const response = await client.models.generateContent({
-          model: getGeminiModel(),
-          contents: buildMockInterviewEvalPrompt(
+        const rawJson = await executeGeminiJson<unknown>(
+          client,
+          buildMockInterviewEvalPrompt(
             { profile, skillGap, projects },
             data.targetRole,
             data.difficulty,
             data.question,
             data.studentAnswer
           ),
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                clarityScore: { type: Type.NUMBER },
-                correctnessScore: { type: Type.NUMBER },
-                depthScore: { type: Type.NUMBER },
-                strengths: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
-                improvements: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
-                suggestedAnswer: { type: Type.STRING },
+          {
+            type: Type.OBJECT,
+            properties: {
+              clarityScore: { type: Type.NUMBER },
+              correctnessScore: { type: Type.NUMBER },
+              depthScore: { type: Type.NUMBER },
+              strengths: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
               },
-              required: [
-                "clarityScore",
-                "correctnessScore",
-                "depthScore",
-                "strengths",
-                "improvements",
-                "suggestedAnswer",
-              ],
+              improvements: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              suggestedAnswer: { type: Type.STRING },
             },
-          },
-        });
+            required: [
+              "clarityScore",
+              "correctnessScore",
+              "depthScore",
+              "strengths",
+              "improvements",
+              "suggestedAnswer",
+            ],
+          }
+        );
 
-        const text = response.text;
-        if (text) {
-          const validated = evalOutputSchema.safeParse(JSON.parse(text));
+        if (rawJson) {
+          const validated = evalOutputSchema.safeParse(rawJson);
           if (validated.success) {
             const evaluation: MockInterviewEvaluation = {
               clarityScore: Math.round(validated.data.clarityScore),

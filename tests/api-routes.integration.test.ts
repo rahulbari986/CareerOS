@@ -210,4 +210,52 @@ describe("AI API route integration & negative handling (Demo Mode)", () => {
     const json = (await res.json()) as { insufficientContext: boolean };
     expect(json.insufficientContext).toBe(true);
   });
+
+  it("reports live mode from GET /api/ai/status when GEMINI_API_KEY is configured", async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = "AIzaSyDummyIntegrationCheckValue";
+    try {
+      const res = await statusGet();
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as { mode: string; liveAiAvailable: boolean };
+      expect(json.mode).toBe("live");
+      expect(json.liveAiAvailable).toBe(true);
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+      else delete process.env.GEMINI_API_KEY;
+    }
+  });
+
+  it("rejects oversized (>128KB) payloads with HTTP 413 across AI routes", async () => {
+    const demo = createDemoState();
+    const hugeBody = JSON.stringify({
+      profile: demo.profile,
+      message: "x".repeat(140_000),
+    });
+    const res = await chatPost(
+      makeReq("/api/ai/chat", hugeBody, "198.51.100.120")
+    );
+    expect(res.status).toBe(413);
+  });
+
+  it("enforces sliding-window HTTP 429 rate limiting directly on AI route handlers", async () => {
+    const demo = createDemoState();
+    const rateIp = "198.51.100.244";
+    let got429 = false;
+    let retryAfterHeader: string | null = null;
+
+    for (let i = 0; i < 32; i++) {
+      const res = await assessPost(
+        makeReq("/api/ai/assess", JSON.stringify({ profile: demo.profile }), rateIp)
+      );
+      if (res.status === 429) {
+        got429 = true;
+        retryAfterHeader = res.headers.get("retry-after");
+        break;
+      }
+    }
+
+    expect(got429).toBe(true);
+    expect(Number(retryAfterHeader)).toBeGreaterThanOrEqual(1);
+  });
 });

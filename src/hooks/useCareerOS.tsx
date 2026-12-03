@@ -46,6 +46,7 @@ import {
   applyPersonalRoadmapTaskToState,
   applyProjectStatusToState,
   applySkillProficiencyToState,
+  findMatchingRoadmapTaskForResource,
 } from "@/services/storage/stateMutations";
 import { parseSafeHttpUrl } from "@/lib/utils";
 import {
@@ -1709,29 +1710,13 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
       );
       let syncedTaskTitle: string | undefined;
 
-      if (status === "completed" && target && state.roadmap) {
-        const allTasks = state.roadmap.phases
-          .flatMap((p) => p.weeks)
-          .flatMap((w) => w.tasks);
-        const exact = target.relatedRoadmapTaskId
-          ? allTasks.find(
-              (t) => t.id === target.relatedRoadmapTaskId && !t.completed
-            )
-          : undefined;
-        const skillLower = target.skillCovered.toLowerCase();
-        const skillMatch =
-          exact ??
-          allTasks.find(
-            (t) =>
-              !t.completed &&
-              t.relatedSkill &&
-              (t.relatedSkill.toLowerCase() === skillLower ||
-                t.relatedSkill.toLowerCase().includes(skillLower) ||
-                skillLower.includes(t.relatedSkill.toLowerCase())) &&
-              (t.category === "Learning" || !target.relatedRoadmapTaskId)
-          );
-        if (skillMatch) {
-          syncedTaskTitle = skillMatch.title;
+      if (status === "completed" && target) {
+        const matched = findMatchingRoadmapTaskForResource(
+          state.roadmap,
+          target
+        );
+        if (matched) {
+          syncedTaskTitle = matched.title;
         }
       }
 
@@ -1765,26 +1750,10 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
 
         let nextRoadmap = prev.roadmap;
         if (status === "completed" && prev.roadmap) {
-          const allTasks = prev.roadmap.phases
-            .flatMap((p) => p.weeks)
-            .flatMap((w) => w.tasks);
-          const exact = current.relatedRoadmapTaskId
-            ? allTasks.find(
-                (t) => t.id === current.relatedRoadmapTaskId && !t.completed
-              )
-            : undefined;
-          const skillLower = current.skillCovered.toLowerCase();
-          const skillMatch =
-            exact ??
-            allTasks.find(
-              (t) =>
-                !t.completed &&
-                t.relatedSkill &&
-                (t.relatedSkill.toLowerCase() === skillLower ||
-                  t.relatedSkill.toLowerCase().includes(skillLower) ||
-                  skillLower.includes(t.relatedSkill.toLowerCase())) &&
-                (t.category === "Learning" || !current.relatedRoadmapTaskId)
-            );
+          const skillMatch = findMatchingRoadmapTaskForResource(
+            prev.roadmap,
+            current
+          );
 
           if (skillMatch) {
             nextRoadmap = {

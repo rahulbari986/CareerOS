@@ -3,8 +3,8 @@ import { Type } from "@google/genai";
 import { z } from "zod";
 import {
   createGeminiClient,
+  executeGeminiJson,
   getAIMode,
-  getGeminiModel,
 } from "@/services/ai/client";
 import { profileSchema } from "@/services/ai/schemas";
 import {
@@ -140,9 +140,9 @@ export async function POST(request: NextRequest) {
 
       if (mode === "live" && client) {
         try {
-          const response = await client.models.generateContent({
-            model: getGeminiModel(),
-            contents: buildPracticeGenerationPrompt(
+          const rawJson = await executeGeminiJson<unknown>(
+            client,
+            buildPracticeGenerationPrompt(
               {
                 profile,
                 skillGap,
@@ -160,24 +160,20 @@ export async function POST(request: NextRequest) {
                 roadmapTaskTitle,
               }
             ),
-            config: {
-              responseMimeType: "application/json",
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  title: { type: Type.STRING },
-                  prompt: { type: Type.STRING },
-                  hints: { type: Type.ARRAY, items: { type: Type.STRING } },
-                  durationMinutes: { type: Type.NUMBER },
-                },
-                required: ["title", "prompt", "hints", "durationMinutes"],
+            {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                prompt: { type: Type.STRING },
+                hints: { type: Type.ARRAY, items: { type: Type.STRING } },
+                durationMinutes: { type: Type.NUMBER },
               },
-            },
-          });
+              required: ["title", "prompt", "hints", "durationMinutes"],
+            }
+          );
 
-          const text = response.text;
-          if (text) {
-            const validated = generateOutputSchema.safeParse(JSON.parse(text));
+          if (rawJson) {
+            const validated = generateOutputSchema.safeParse(rawJson);
             if (validated.success) {
               return NextResponse.json({
                 mode: "live",
@@ -223,9 +219,9 @@ export async function POST(request: NextRequest) {
     // action === "evaluate"
     if (mode === "live" && client) {
       try {
-        const response = await client.models.generateContent({
-          model: getGeminiModel(),
-          contents: buildPracticeEvaluationPrompt(
+        const rawJson = await executeGeminiJson<unknown>(
+          client,
+          buildPracticeEvaluationPrompt(
             {
               profile,
               skillGap,
@@ -242,39 +238,35 @@ export async function POST(request: NextRequest) {
               studentAnswer: data.studentAnswer,
             }
           ),
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                scorePercent: { type: Type.NUMBER },
-                passed: { type: Type.BOOLEAN },
-                evaluationSummary: { type: Type.STRING },
-                explanation: { type: Type.STRING },
-                correctApproach: { type: Type.STRING },
-                areasForImprovement: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
-                recommendedNextExercise: { type: Type.STRING },
-                suggestedProficiency: { type: Type.NUMBER },
+          {
+            type: Type.OBJECT,
+            properties: {
+              scorePercent: { type: Type.NUMBER },
+              passed: { type: Type.BOOLEAN },
+              evaluationSummary: { type: Type.STRING },
+              explanation: { type: Type.STRING },
+              correctApproach: { type: Type.STRING },
+              areasForImprovement: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
               },
-              required: [
-                "scorePercent",
-                "passed",
-                "evaluationSummary",
-                "explanation",
-                "correctApproach",
-                "areasForImprovement",
-                "recommendedNextExercise",
-              ],
+              recommendedNextExercise: { type: Type.STRING },
+              suggestedProficiency: { type: Type.NUMBER },
             },
-          },
-        });
+            required: [
+              "scorePercent",
+              "passed",
+              "evaluationSummary",
+              "explanation",
+              "correctApproach",
+              "areasForImprovement",
+              "recommendedNextExercise",
+            ],
+          }
+        );
 
-        const text = response.text;
-        if (text) {
-          const validated = evaluateOutputSchema.safeParse(JSON.parse(text));
+        if (rawJson) {
+          const validated = evaluateOutputSchema.safeParse(rawJson);
           if (validated.success) {
             const boundedSuggestion =
               validated.data.passed &&

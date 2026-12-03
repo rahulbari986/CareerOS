@@ -133,4 +133,69 @@ describe("CareerOS metrics & derived calculations", () => {
     const activeProjNba = deriveNextBestAction(state);
     expect(activeProjNba.route).toBe("/projects");
   });
+
+  it("handles zero-skill readiness, completed project weights, and all learning action branches", () => {
+    const base = createDemoState();
+
+    // Zero skills + null roadmap/skillGap
+    const minimal = structuredClone(base);
+    minimal.skillGap = null;
+    minimal.roadmap = null;
+    minimal.profile.technicalSkills = [];
+    minimal.profile.softSkills = [];
+    minimal.projects = minimal.projects.map((p) => ({ ...p, saved: false }));
+    const minMetrics = deriveDashboardMetrics(minimal);
+    expect(minMetrics.totalTrackedSkills).toBe(0);
+    expect(minMetrics.overallReadiness).toBeGreaterThanOrEqual(0);
+    expect(minMetrics.overallReadiness).toBeLessThanOrEqual(100);
+
+    // Completed saved project lifts readiness vs uncompleted project
+    const withProjectDone = structuredClone(base);
+    withProjectDone.projects = withProjectDone.projects.map((p, idx) =>
+      idx === 0 ? { ...p, saved: true, status: "completed" } : { ...p, saved: false }
+    );
+    const withProjectIdea = structuredClone(base);
+    withProjectIdea.projects = withProjectIdea.projects.map((p, idx) =>
+      idx === 0 ? { ...p, saved: true, status: "idea" } : { ...p, saved: false }
+    );
+    expect(deriveDashboardMetrics(withProjectDone).overallReadiness).toBeGreaterThanOrEqual(
+      deriveDashboardMetrics(withProjectIdea).overallReadiness
+    );
+
+    // Learning action transitions: in_progress -> saved -> gap fallback -> practice fallback
+    const learnState = structuredClone(base);
+    learnState.learningResources = [
+      {
+        id: "lr-saved-only",
+        title: "System Design Primer",
+        skillCovered: "System Design",
+        description: "Architectural patterns",
+        format: "Documentation",
+        difficulty: "intermediate",
+        estimatedMinutes: 45,
+        loggedMinutes: 0,
+        status: "saved",
+        urlVerified: false,
+        source: "user",
+        mode: "demo",
+        whyRecommended: "Needed for scalability",
+        searchSuggestion: "system design primer",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+    expect(deriveNextLearningAction(learnState).title).toContain("System Design Primer");
+
+    learnState.learningResources = [];
+    expect(deriveNextLearningAction(learnState).route).toContain("/learning?skill=");
+
+    if (learnState.skillGap) {
+      learnState.skillGap.items = learnState.skillGap.items.map((i) => ({
+        ...i,
+        status: "mastered",
+        gapScore: 0,
+      }));
+    }
+    expect(deriveNextLearningAction(learnState).title).toContain("practice challenge");
+  });
 });
