@@ -3,8 +3,8 @@ import { Type } from "@google/genai";
 import { z } from "zod";
 import {
   createGeminiClient,
+  executeGeminiJson,
   getAIMode,
-  getGeminiModel,
 } from "@/services/ai/client";
 import { buildProjectsPrompt } from "@/services/ai/prompts";
 import { profileSchema } from "@/services/ai/schemas";
@@ -112,98 +112,94 @@ export async function POST(request: NextRequest) {
 
     if (mode === "live" && client) {
       try {
-        const response = await client.models.generateContent({
-          model: getGeminiModel(),
-          contents: buildProjectsPrompt({
+        const rawJson = await executeGeminiJson<unknown>(
+          client,
+          buildProjectsPrompt({
             profile,
             assessment,
             skillGap,
             roadmap,
             projects: existingProjects,
           }),
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                insufficientContext: { type: Type.BOOLEAN },
-                missingInformationPrompt: { type: Type.STRING },
-                projects: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      problemStatement: { type: Type.STRING },
-                      realWorldUseCase: { type: Type.STRING },
-                      careerMatchReason: { type: Type.STRING },
-                      difficulty: {
-                        type: Type.STRING,
-                        enum: ["beginner", "intermediate", "advanced"],
-                      },
-                      estimatedDuration: { type: Type.STRING },
-                      techStack: {
-                        type: Type.ARRAY,
-                        items: { type: Type.STRING },
-                      },
-                      skillsPracticed: {
-                        type: Type.ARRAY,
-                        items: { type: Type.STRING },
-                      },
-                      features: {
-                        type: Type.ARRAY,
-                        items: { type: Type.STRING },
-                      },
-                      implementationSteps: {
-                        type: Type.ARRAY,
-                        items: { type: Type.STRING },
-                      },
-                      milestones: {
-                        type: Type.ARRAY,
-                        items: {
-                          type: Type.OBJECT,
-                          properties: {
-                            title: { type: Type.STRING },
-                            tasks: {
-                              type: Type.ARRAY,
-                              items: { type: Type.STRING },
-                            },
+          {
+            type: Type.OBJECT,
+            properties: {
+              insufficientContext: { type: Type.BOOLEAN },
+              missingInformationPrompt: { type: Type.STRING },
+              projects: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    problemStatement: { type: Type.STRING },
+                    realWorldUseCase: { type: Type.STRING },
+                    careerMatchReason: { type: Type.STRING },
+                    difficulty: {
+                      type: Type.STRING,
+                      enum: ["beginner", "intermediate", "advanced"],
+                    },
+                    estimatedDuration: { type: Type.STRING },
+                    techStack: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    skillsPracticed: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    features: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    implementationSteps: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    milestones: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          title: { type: Type.STRING },
+                          tasks: {
+                            type: Type.ARRAY,
+                            items: { type: Type.STRING },
                           },
-                          required: ["title", "tasks"],
                         },
-                      },
-                      expectedOutcome: { type: Type.STRING },
-                      githubSuggestions: {
-                        type: Type.ARRAY,
-                        items: { type: Type.STRING },
+                        required: ["title", "tasks"],
                       },
                     },
-                    required: [
-                      "title",
-                      "problemStatement",
-                      "realWorldUseCase",
-                      "careerMatchReason",
-                      "difficulty",
-                      "estimatedDuration",
-                      "techStack",
-                      "skillsPracticed",
-                      "features",
-                      "implementationSteps",
-                      "milestones",
-                      "expectedOutcome",
-                      "githubSuggestions",
-                    ],
+                    expectedOutcome: { type: Type.STRING },
+                    githubSuggestions: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
                   },
+                  required: [
+                    "title",
+                    "problemStatement",
+                    "realWorldUseCase",
+                    "careerMatchReason",
+                    "difficulty",
+                    "estimatedDuration",
+                    "techStack",
+                    "skillsPracticed",
+                    "features",
+                    "implementationSteps",
+                    "milestones",
+                    "expectedOutcome",
+                    "githubSuggestions",
+                  ],
                 },
               },
-              required: ["insufficientContext", "projects"],
             },
-          },
-        });
+            required: ["insufficientContext", "projects"],
+          }
+        );
 
-        const text = response.text;
-        if (text) {
-          const validated = projectsOutputSchema.safeParse(JSON.parse(text));
+        if (rawJson) {
+          const validated = projectsOutputSchema.safeParse(rawJson);
           if (validated.success) {
             if (validated.data.insufficientContext) {
               return NextResponse.json({

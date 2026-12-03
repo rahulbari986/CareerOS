@@ -4,7 +4,14 @@ import { createDemoState } from "@/services/storage/demoData";
 import * as aiClient from "@/services/ai/client";
 import { POST as assessPost } from "@/app/api/ai/assess/route";
 import { POST as chatPost } from "@/app/api/ai/chat/route";
+import { POST as learningPost } from "@/app/api/ai/learning/route";
+import { POST as oppFitPost } from "@/app/api/ai/opportunity-fit/route";
+import { POST as practicePost } from "@/app/api/ai/practice/route";
+import { POST as projectsPost } from "@/app/api/ai/projects/route";
+import { POST as resumePost } from "@/app/api/ai/resume/route";
 import { POST as roadmapPost } from "@/app/api/ai/roadmap/route";
+import { POST as skillGapPost } from "@/app/api/ai/skill-gap/route";
+import { POST as weeklyPlanPost } from "@/app/api/ai/weekly-plan/route";
 
 function makeReq(path: string, payload: unknown, ip: string): NextRequest {
   return new NextRequest(`http://localhost${path}`, {
@@ -155,5 +162,202 @@ describe("Live Gemini execution, schema repair & sanitized fallback", () => {
     const json = (await res.json()) as { mode: string; roadmap: unknown };
     expect(json.mode).toBe("demo");
     expect(json.roadmap).toBeTruthy();
+  });
+
+  it("handles live structured output & safe error fallbacks across skill-gap, projects, learning, opportunity-fit, weekly-plan, practice & resume", async () => {
+    const demo = createDemoState();
+    vi.spyOn(aiClient, "getAIMode").mockReturnValue("live");
+
+    // 1. Live skill-gap
+    vi.spyOn(aiClient, "createGeminiClient").mockReturnValue({
+      models: {
+        generateContent: vi.fn().mockResolvedValue({
+          text: JSON.stringify({
+            insufficientContext: false,
+            summary: "Live gap summary",
+            skills: [
+              {
+                skill: "TypeScript",
+                category: "technical",
+                currentProficiency: 4,
+                requiredProficiency: 5,
+                gapScore: 1,
+                priority: "medium",
+                reasonForImportance: "Strong typing for SaaS apps",
+                recommendedLearningAction: "Master advanced generics",
+                resources: [
+                  {
+                    title: "TS Docs",
+                    type: "Documentation",
+                    url: "https://www.typescriptlang.org/docs/",
+                    duration: "45 min",
+                  },
+                ],
+              },
+            ],
+          }),
+        }),
+      },
+    } as never);
+    const gapLive = await skillGapPost(
+      makeReq("/api/ai/skill-gap", { profile: demo.profile }, "203.0.113.21")
+    );
+    expect(((await gapLive.json()) as { mode: string }).mode).toBe("live");
+
+    // 2. Live projects
+    vi.spyOn(aiClient, "createGeminiClient").mockReturnValue({
+      models: {
+        generateContent: vi.fn().mockResolvedValue({
+          text: JSON.stringify({
+            insufficientContext: false,
+            projects: [
+              {
+                title: "Distributed Task Queue",
+                problemStatement: "Build reliable background job processing.",
+                realWorldUseCase: "Async email & webhook delivery worker",
+                careerMatchReason: "Directly practices TypeScript and backend design.",
+                difficulty: "intermediate",
+                estimatedDuration: "2 weeks",
+                techStack: ["TypeScript", "Redis"],
+                skillsPracticed: ["TypeScript", "API Design"],
+                features: ["Retries", "Dead-letter queue"],
+                implementationSteps: ["Design queue schema", "Implement worker"],
+                milestones: [
+                  { title: "Core Queue", tasks: ["Enqueue API", "Worker loop"] },
+                  { title: "Observability", tasks: ["Retry metrics", "Dead-letter UI"] },
+                ],
+                expectedOutcome: "Production-grade job runner",
+                githubSuggestions: ["Include latency benchmarks"],
+              },
+            ],
+          }),
+        }),
+      },
+    } as never);
+    const projLive = await projectsPost(
+      makeReq("/api/ai/projects", { profile: demo.profile }, "203.0.113.22")
+    );
+    expect(((await projLive.json()) as { mode: string }).mode).toBe("live");
+
+    // 3. Live learning
+    vi.spyOn(aiClient, "createGeminiClient").mockReturnValue({
+      models: {
+        generateContent: vi.fn().mockResolvedValue({
+          text: JSON.stringify({
+            insufficientContext: false,
+            recommendations: [
+              {
+                title: "TypeScript Strict Mode Deep Dive",
+                skillCovered: "TypeScript",
+                description: "Learn discriminated unions and schema inference.",
+                format: "Documentation",
+                difficulty: "intermediate",
+                estimatedMinutes: 45,
+                whyRecommended: "Addresses remaining TypeScript gap.",
+                searchSuggestion: "typescriptlang handbook narrowing",
+              },
+            ],
+          }),
+        }),
+      },
+    } as never);
+    const learnLive = await learningPost(
+      makeReq("/api/ai/learning", { profile: demo.profile }, "203.0.113.23")
+    );
+    expect(((await learnLive.json()) as { mode: string }).mode).toBe("live");
+
+    // 4. Live opportunity-fit (including missing eligibility concern guard)
+    vi.spyOn(aiClient, "createGeminiClient").mockReturnValue({
+      models: {
+        generateContent: vi.fn().mockResolvedValue({
+          text: JSON.stringify({
+            fitScore: 84,
+            matchingSkills: ["TypeScript"],
+            missingSkills: ["Docker"],
+            eligibilityConcerns: [],
+            assessmentReasons: ["Strong frontend alignment."],
+            recommendedPrepSteps: ["Ship one backend service"],
+          }),
+        }),
+      },
+    } as never);
+    const fitLive = await oppFitPost(
+      makeReq(
+        "/api/ai/opportunity-fit",
+        {
+          profile: demo.profile,
+          opportunity: { ...demo.opportunities[0]!, eligibility: "" },
+        },
+        "203.0.113.24"
+      )
+    );
+    const fitJson = (await fitLive.json()) as {
+      mode: string;
+      fit: { eligibilityConcerns: string[] };
+    };
+    expect(fitJson.mode).toBe("live");
+    expect(fitJson.fit.eligibilityConcerns.length).toBeGreaterThan(0);
+
+    // 5. Live weekly-plan & fallback check on thrown network error
+    vi.spyOn(aiClient, "createGeminiClient").mockReturnValue({
+      models: {
+        generateContent: vi.fn().mockResolvedValue({
+          text: JSON.stringify({
+            insufficientContext: false,
+            weeklyObjective: "Close SQL gap and finish API milestone",
+            actions: [
+              {
+                title: "Complete SQL indexing drill",
+                description: "Practice composite indexes on sample queries.",
+                estimatedMinutes: 60,
+                priority: "high",
+                relatedSkillOrProject: "PostgreSQL",
+                expectedOutcome: "Write optimized query plans",
+              },
+            ],
+          }),
+        }),
+      },
+    } as never);
+    const wpLive = await weeklyPlanPost(
+      makeReq("/api/ai/weekly-plan", { profile: demo.profile }, "203.0.113.25")
+    );
+    expect(((await wpLive.json()) as { mode: string }).mode).toBe("live");
+
+    // 6. Live practice & resume error fallback
+    vi.spyOn(aiClient, "createGeminiClient").mockReturnValue({
+      models: {
+        generateContent: vi.fn().mockRejectedValue(new Error("ECONNRESET timeout")),
+      },
+    } as never);
+    const practiceErr = await practicePost(
+      makeReq(
+        "/api/ai/practice",
+        {
+          action: "generate",
+          profile: demo.profile,
+          skill: "TypeScript",
+          proficiency: 70,
+          activityType: "coding_challenge",
+          difficulty: "intermediate",
+        },
+        "203.0.113.26"
+      )
+    );
+    expect(((await practiceErr.json()) as { mode: string }).mode).toBe("demo");
+
+    const resumeErr = await resumePost(
+      makeReq(
+        "/api/ai/resume",
+        {
+          action: "review_resume",
+          profile: demo.profile,
+          targetRole: "AI Full-Stack Engineer",
+          resumeText: "Developed REST APIs and Next.js interfaces using TypeScript cleanly.",
+        },
+        "203.0.113.27"
+      )
+    );
+    expect(((await resumeErr.json()) as { mode: string }).mode).toBe("demo");
   });
 });

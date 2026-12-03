@@ -3,8 +3,8 @@ import { Type } from "@google/genai";
 import { z } from "zod";
 import {
   createGeminiClient,
+  executeGeminiJson,
   getAIMode,
-  getGeminiModel,
 } from "@/services/ai/client";
 import { buildOpportunityFitPrompt } from "@/services/ai/prompts";
 import { profileSchema } from "@/services/ai/schemas";
@@ -110,54 +110,50 @@ export async function POST(request: NextRequest) {
 
     if (mode === "live" && client) {
       try {
-        const response = await client.models.generateContent({
-          model: getGeminiModel(),
-          contents: buildOpportunityFitPrompt(
+        const rawJson = await executeGeminiJson<unknown>(
+          client,
+          buildOpportunityFitPrompt(
             { profile, assessment, skillGap, roadmap, projects },
             opportunity
           ),
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                fitScore: { type: Type.NUMBER },
-                matchingSkills: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
-                missingSkills: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
-                eligibilityConcerns: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
-                assessmentReasons: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
-                recommendedPrepSteps: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
+          {
+            type: Type.OBJECT,
+            properties: {
+              fitScore: { type: Type.NUMBER },
+              matchingSkills: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
               },
-              required: [
-                "fitScore",
-                "matchingSkills",
-                "missingSkills",
-                "eligibilityConcerns",
-                "assessmentReasons",
-                "recommendedPrepSteps",
-              ],
+              missingSkills: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              eligibilityConcerns: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              assessmentReasons: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              recommendedPrepSteps: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
             },
-          },
-        });
+            required: [
+              "fitScore",
+              "matchingSkills",
+              "missingSkills",
+              "eligibilityConcerns",
+              "assessmentReasons",
+              "recommendedPrepSteps",
+            ],
+          }
+        );
 
-        const text = response.text;
-        if (text) {
-          const validated = fitOutputSchema.safeParse(JSON.parse(text));
+        if (rawJson) {
+          const validated = fitOutputSchema.safeParse(rawJson);
           if (validated.success) {
             const concerns = [...validated.data.eligibilityConcerns];
             if (

@@ -105,4 +105,32 @@ describe("CareerOS metrics & derived calculations", () => {
     expect(nba.route).toBe("/opportunities");
     expect(nba.title).toContain("Backend Intern");
   });
+
+  it("handles overdue tasks, high priority gaps, active projects, and weekly tasks in NextBestAction", () => {
+    const state = createDemoState();
+    // Strip active non-sample follow-ups and set overdue tasks in week 1 while currentWeekNumber = 2
+    state.applications = [];
+    if (state.roadmap) {
+      state.roadmap.currentWeekNumber = 2;
+    }
+    const overdueNba = deriveNextBestAction(state);
+    expect(overdueNba.route).toBe("/roadmap");
+    expect(overdueNba.title.toLowerCase()).toContain("overdue");
+
+    // Clear overdue by resetting currentWeekNumber = 1; ensure active in-progress project fallback branch runs
+    if (state.roadmap) {
+      state.roadmap.currentWeekNumber = 1;
+    }
+    if (state.skillGap) {
+      state.skillGap.items = state.skillGap.items.map((i) => ({
+        ...i,
+        gapScore: 0,
+        status: "mastered",
+      }));
+    }
+    const proj = state.projects.find((p) => p.saved);
+    if (proj) proj.status = "in_progress";
+    const activeProjNba = deriveNextBestAction(state);
+    expect(activeProjNba.route).toBe("/projects");
+  });
 });

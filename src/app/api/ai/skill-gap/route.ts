@@ -3,8 +3,8 @@ import { Type } from "@google/genai";
 import { z } from "zod";
 import {
   createGeminiClient,
+  executeGeminiJson,
   getAIMode,
-  getGeminiModel,
 } from "@/services/ai/client";
 import { buildSkillGapPrompt } from "@/services/ai/prompts";
 import { profileSchema } from "@/services/ai/schemas";
@@ -95,75 +95,70 @@ export async function POST(request: NextRequest) {
 
     if (mode === "live" && client) {
       try {
-        const response = await client.models.generateContent({
-          model: getGeminiModel(),
-          contents: buildSkillGapPrompt({
+        const json = await executeGeminiJson<{
+          insufficientContext?: boolean;
+          missingInformationPrompt?: string;
+          summary?: string;
+          skills?: RawGeminiSkill[];
+        }>(
+          client,
+          buildSkillGapPrompt({
             profile,
             assessment,
             roadmap,
             projects,
           }),
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                insufficientContext: { type: Type.BOOLEAN },
-                missingInformationPrompt: { type: Type.STRING },
-                summary: { type: Type.STRING },
-                skills: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      skill: { type: Type.STRING },
-                      category: { type: Type.STRING, enum: ["technical", "soft"] },
-                      currentProficiency: { type: Type.NUMBER },
-                      requiredProficiency: { type: Type.NUMBER },
-                      gapScore: { type: Type.NUMBER },
-                      priority: { type: Type.STRING },
-                      reasonForImportance: { type: Type.STRING },
-                      recommendedLearningAction: { type: Type.STRING },
-                      resources: {
-                        type: Type.ARRAY,
-                        items: {
-                          type: Type.OBJECT,
-                          properties: {
-                            title: { type: Type.STRING },
-                            type: { type: Type.STRING },
-                            url: { type: Type.STRING },
-                            duration: { type: Type.STRING },
-                          },
-                          required: ["title", "type", "url", "duration"],
+          {
+            type: Type.OBJECT,
+            properties: {
+              insufficientContext: { type: Type.BOOLEAN },
+              missingInformationPrompt: { type: Type.STRING },
+              summary: { type: Type.STRING },
+              skills: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    skill: { type: Type.STRING },
+                    category: { type: Type.STRING, enum: ["technical", "soft"] },
+                    currentProficiency: { type: Type.NUMBER },
+                    requiredProficiency: { type: Type.NUMBER },
+                    gapScore: { type: Type.NUMBER },
+                    priority: { type: Type.STRING },
+                    reasonForImportance: { type: Type.STRING },
+                    recommendedLearningAction: { type: Type.STRING },
+                    resources: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          title: { type: Type.STRING },
+                          type: { type: Type.STRING },
+                          url: { type: Type.STRING },
+                          duration: { type: Type.STRING },
                         },
+                        required: ["title", "type", "url", "duration"],
                       },
                     },
-                    required: [
-                      "skill",
-                      "category",
-                      "currentProficiency",
-                      "requiredProficiency",
-                      "gapScore",
-                      "priority",
-                      "reasonForImportance",
-                      "recommendedLearningAction",
-                    ],
                   },
+                  required: [
+                    "skill",
+                    "category",
+                    "currentProficiency",
+                    "requiredProficiency",
+                    "gapScore",
+                    "priority",
+                    "reasonForImportance",
+                    "recommendedLearningAction",
+                  ],
                 },
               },
-              required: ["insufficientContext", "summary", "skills"],
             },
-          },
-        });
+            required: ["insufficientContext", "summary", "skills"],
+          }
+        );
 
-        const text = response.text;
-        if (text) {
-          const json = JSON.parse(text) as {
-            insufficientContext?: boolean;
-            missingInformationPrompt?: string;
-            summary?: string;
-            skills?: RawGeminiSkill[];
-          };
+        if (json) {
 
           if (json.insufficientContext) {
             return NextResponse.json({

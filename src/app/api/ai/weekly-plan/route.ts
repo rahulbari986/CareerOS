@@ -3,8 +3,8 @@ import { Type } from "@google/genai";
 import { z } from "zod";
 import {
   createGeminiClient,
+  executeGeminiJson,
   getAIMode,
-  getGeminiModel,
 } from "@/services/ai/client";
 import { buildWeeklyPlanPrompt } from "@/services/ai/prompts";
 import { profileSchema } from "@/services/ai/schemas";
@@ -108,9 +108,9 @@ export async function POST(request: NextRequest) {
 
     if (mode === "live" && client) {
       try {
-        const response = await client.models.generateContent({
-          model: getGeminiModel(),
-          contents: buildWeeklyPlanPrompt(
+        const rawJson = await executeGeminiJson<unknown>(
+          client,
+          buildWeeklyPlanPrompt(
             {
               profile,
               assessment,
@@ -124,48 +124,44 @@ export async function POST(request: NextRequest) {
             },
             weeklyHoursBudget
           ),
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                insufficientContext: { type: Type.BOOLEAN },
-                missingInformationPrompt: { type: Type.STRING },
-                weeklyObjective: { type: Type.STRING },
-                actions: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      description: { type: Type.STRING },
-                      estimatedMinutes: { type: Type.NUMBER },
-                      priority: {
-                        type: Type.STRING,
-                        enum: ["high", "medium", "low"],
-                      },
-                      relatedSkillOrProject: { type: Type.STRING },
-                      expectedOutcome: { type: Type.STRING },
+          {
+            type: Type.OBJECT,
+            properties: {
+              insufficientContext: { type: Type.BOOLEAN },
+              missingInformationPrompt: { type: Type.STRING },
+              weeklyObjective: { type: Type.STRING },
+              actions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    description: { type: Type.STRING },
+                    estimatedMinutes: { type: Type.NUMBER },
+                    priority: {
+                      type: Type.STRING,
+                      enum: ["high", "medium", "low"],
                     },
-                    required: [
-                      "title",
-                      "description",
-                      "estimatedMinutes",
-                      "priority",
-                      "relatedSkillOrProject",
-                      "expectedOutcome",
-                    ],
+                    relatedSkillOrProject: { type: Type.STRING },
+                    expectedOutcome: { type: Type.STRING },
                   },
+                  required: [
+                    "title",
+                    "description",
+                    "estimatedMinutes",
+                    "priority",
+                    "relatedSkillOrProject",
+                    "expectedOutcome",
+                  ],
                 },
               },
-              required: ["insufficientContext", "weeklyObjective", "actions"],
             },
-          },
-        });
+            required: ["insufficientContext", "weeklyObjective", "actions"],
+          }
+        );
 
-        const text = response.text;
-        if (text) {
-          const validated = weeklyPlanOutputSchema.safeParse(JSON.parse(text));
+        if (rawJson) {
+          const validated = weeklyPlanOutputSchema.safeParse(rawJson);
           if (validated.success) {
             if (validated.data.insufficientContext) {
               return NextResponse.json({
