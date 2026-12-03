@@ -190,6 +190,12 @@ export function CareerOSLanding() {
   return (
     <MotionConfig reducedMotion="user">
       <section className="min-h-screen bg-[#0B0E0B] text-[#F4F3EE] selection:bg-[#246B50] selection:text-[#F4F3EE]">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#246B50] focus:px-3.5 focus:py-2 focus:text-xs focus:font-medium focus:text-[#F7F6F2] focus:shadow-md"
+        >
+          Skip to main content
+        </a>
         {/* 1. Minimal Professional Navigation */}
         <header className="sticky top-0 z-40 border-b border-[#F7F6F2]/8 bg-[#0B0E0B]/88 backdrop-blur-md">
           <nav
@@ -312,7 +318,7 @@ export function CareerOSLanding() {
           )}
         </header>
 
-        <main>
+        <main id="main-content" tabIndex={-1}>
           {/* 2. Hero Section */}
           <section className="mx-auto max-w-7xl px-5 pt-12 pb-16 sm:px-8 sm:pt-20 sm:pb-24">
             <section className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">

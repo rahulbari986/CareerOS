@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -35,6 +35,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     () => false
   );
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
+
   // Public landing page uses its own dark layout and full SSR HTML without workspace chrome
   if (pathname === "/") {
     return <>{children}</>;
@@ -43,7 +54,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!mounted) {
     return (
       <main
+        id="main-content"
+        tabIndex={-1}
         suppressHydrationWarning
+        aria-live="polite"
         className="min-h-screen flex items-center justify-center bg-[var(--background)] text-[var(--foreground)]"
       >
         <p className="text-sm text-[var(--muted-foreground)]">
@@ -65,6 +79,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex bg-[var(--background)] text-[var(--foreground)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#246B50] focus:px-3.5 focus:py-2 focus:text-xs focus:font-medium focus:text-[#F7F6F2] focus:shadow-md"
+      >
+        Skip to main content
+      </a>
       {/* Desktop Sidebar */}
       <aside
         className={cn(
@@ -114,6 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 title={collapsed ? item.label : undefined}
                 className={cn(
                   "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
@@ -122,7 +143,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     : "text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--foreground)]"
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {!collapsed && <span className="truncate">{item.label}</span>}
               </Link>
             );
@@ -163,8 +184,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Drawer Overlay */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation drawer"
+        >
           <div
+            aria-hidden="true"
             className="fixed inset-0 bg-[#252923]/50 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
@@ -201,6 +228,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={active ? "page" : undefined}
                     onClick={() => setMobileOpen(false)}
                     className={cn(
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
@@ -209,7 +237,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         : "text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <div>
                       <div>{item.label}</div>
                       <div
@@ -277,7 +305,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto focus:outline-none"
+        >
           {children}
         </main>
       </div>

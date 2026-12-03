@@ -21,6 +21,11 @@ next-env.d.ts
 *.key
 service-account*.json
 
+# Testing
+/coverage/
+/playwright-report/
+/test-results/
+
 # Debug & OS
 npm-debug.log*
 yarn-debug.log*

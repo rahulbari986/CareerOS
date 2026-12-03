@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { Type } from "@google/genai";
 import {
   createGeminiClient,
+  executeGeminiJson,
   getAIMode,
-  getGeminiModel,
 } from "@/services/ai/client";
 import { profileSchema } from "@/services/ai/schemas";
 import { buildCareerAssessmentPrompt } from "@/services/ai/prompts";
@@ -40,64 +40,54 @@ export async function POST(request: NextRequest) {
 
     if (mode === "live" && client) {
       try {
-        const response = await client.models.generateContent({
-          model: getGeminiModel(),
-          contents: buildCareerAssessmentPrompt(profile),
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                recommendations: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      id: { type: Type.STRING },
-                      title: { type: Type.STRING },
-                      matchScore: { type: Type.NUMBER },
-                      explanation: { type: Type.STRING },
-                      requiredSkills: {
-                        type: Type.ARRAY,
-                        items: { type: Type.STRING },
-                      },
-                      estimatedTimeline: { type: Type.STRING },
-                      learningPathSummary: {
-                        type: Type.ARRAY,
-                        items: { type: Type.STRING },
-                      },
-                    },
-                    required: [
-                      "id",
-                      "title",
-                      "matchScore",
-                      "explanation",
-                      "requiredSkills",
-                      "estimatedTimeline",
-                      "learningPathSummary",
-                    ],
+        const json = await executeGeminiJson<{
+          recommendations?: CareerRecommendation[];
+        }>(client, buildCareerAssessmentPrompt(profile), {
+          type: Type.OBJECT,
+          properties: {
+            recommendations: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  title: { type: Type.STRING },
+                  matchScore: { type: Type.NUMBER },
+                  explanation: { type: Type.STRING },
+                  requiredSkills: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  estimatedTimeline: { type: Type.STRING },
+                  learningPathSummary: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
                   },
                 },
+                required: [
+                  "id",
+                  "title",
+                  "matchScore",
+                  "explanation",
+                  "requiredSkills",
+                  "estimatedTimeline",
+                  "learningPathSummary",
+                ],
               },
-              required: ["recommendations"],
             },
           },
+          required: ["recommendations"],
         });
 
-        const text = response.text;
-        if (text) {
-          const json = JSON.parse(text) as {
-            recommendations?: CareerRecommendation[];
-          };
-          if (
-            Array.isArray(json.recommendations) &&
-            json.recommendations.length > 0
-          ) {
-            return NextResponse.json({
-              mode: "live",
-              recommendations: json.recommendations.slice(0, 3),
-            });
-          }
+        if (
+          json &&
+          Array.isArray(json.recommendations) &&
+          json.recommendations.length > 0
+        ) {
+          return NextResponse.json({
+            mode: "live",
+            recommendations: json.recommendations.slice(0, 3),
+          });
         }
       } catch {
         // Fall back safely to demo recommendations if Gemini request fails

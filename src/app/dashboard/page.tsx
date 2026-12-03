@@ -176,6 +176,95 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {/* Connected 6-Stage Career Journey Progress Strip */}
+      <nav aria-label="CareerOS 6-stage career journey">
+        <ol className="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            {
+              stage: "01",
+              label: "Discover",
+              href: "/profile?tab=discovery",
+              done: Boolean(state.profile.careerGoal.trim()),
+              stat: state.profile.careerGoal ? "Goal set" : "Set goal",
+            },
+            {
+              stage: "02",
+              label: "Analyse",
+              href: "/skills",
+              done: (state.skillGap?.items.length ?? 0) >= 2,
+              stat: state.skillGap
+                ? `${state.skillGap.readinessScore}% gap score`
+                : "Run gap scan",
+            },
+            {
+              stage: "03",
+              label: "Plan",
+              href: "/roadmap",
+              done: metrics.totalTasksCount > 0,
+              stat:
+                metrics.totalTasksCount > 0
+                  ? `${metrics.completedTasksCount}/${metrics.totalTasksCount} tasks`
+                  : "Build 90d plan",
+            },
+            {
+              stage: "04",
+              label: "Learn",
+              href: "/learning",
+              done:
+                metrics.learningCompletedCount > 0 ||
+                metrics.practiceCompletedCount > 0,
+              stat: `${metrics.totalLearningMinutes}m logged`,
+            },
+            {
+              stage: "05",
+              label: "Build",
+              href: "/projects",
+              done: metrics.savedProjectsCount > 0,
+              stat: `${metrics.savedProjectsCount} active build(s)`,
+            },
+            {
+              stage: "06",
+              label: "Apply",
+              href: "/opportunities",
+              done: metrics.activeApplicationsCount > 0,
+              stat: `${metrics.activeApplicationsCount} tracked`,
+            },
+          ].map((step) => (
+            <li key={step.stage}>
+              <Link
+                href={step.href}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs transition-colors hover:border-[#246B50]/60"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-[10px] text-[var(--muted-foreground)]">
+                      {step.stage}
+                    </span>
+                    <span className="font-medium text-[var(--foreground)] truncate">
+                      {step.label}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--muted-foreground)] truncate">
+                    {step.stat}
+                  </p>
+                </div>
+                {step.done ? (
+                  <CheckCircle2
+                    className="h-3.5 w-3.5 text-[#246B50] shrink-0"
+                    aria-label={`${step.label} active`}
+                  />
+                ) : (
+                  <Circle
+                    className="h-3.5 w-3.5 text-[var(--muted-foreground)] shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
       {/* Top KPI Row — Functional Asymmetric Grid */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card interactive className="sm:col-span-2 xl:col-span-1">
