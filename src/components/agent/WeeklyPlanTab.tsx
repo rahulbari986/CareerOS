@@ -8,7 +8,6 @@ import {
   CalendarPlus,
   CheckCircle2,
   Clock,
-  Loader2,
   Sparkles,
 } from "lucide-react";
 import { useCareerOS } from "@/hooks/useCareerOS";
@@ -26,7 +25,6 @@ import { Slider } from "@/components/ui/slider";
 import {
   EmptyState,
   LoadingCardSkeleton,
-  ModeBadge,
 } from "@/components/shared/StatusStates";
 
 export function WeeklyPlanTab() {
@@ -138,21 +136,14 @@ export function WeeklyPlanTab() {
               onValueChange={([v]) => setHours(v ?? hours)}
             />
             <Button
+              variant="ai"
+              pill
+              loading={loading}
               onClick={() => void handleGeneratePlan()}
-              disabled={loading}
-              className="w-full bg-[#C8D98A] text-[#252923] hover:bg-[#B8CB75]"
+              className="w-full"
             >
-              {loading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Generating Weekly Plan...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4" />
-                  Generate Weekly Plan
-                </>
-              )}
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Generate Weekly Plan
             </Button>
           </div>
         </CardContent>
@@ -189,7 +180,7 @@ export function WeeklyPlanTab() {
         <EmptyState
           icon={<CalendarPlus className="h-5 w-5" />}
           title="No Weekly Action Plan Generated Yet"
-          description="Set your weekly study hours above and click Generate Weekly Plan to receive 3–5 personalized actions."
+          description="Set weekly hours above and click Generate Weekly Plan for 3–5 actions."
         />
       ) : (
         <Card>
@@ -198,10 +189,9 @@ export function WeeklyPlanTab() {
               <CardTitle className="font-editorial text-xl">
                 {plan.weeklyObjective}
               </CardTitle>
-              <ModeBadge mode={plan.mode} />
             </div>
             <CardDescription>
-              Approve individual actions below to add them into Week {metrics.currentWeekNumber} of your 90-Day Roadmap without overwriting completed tasks.
+              Add actions below into Week {metrics.currentWeekNumber} of your roadmap.
             </CardDescription>
           </CardHeader>
 

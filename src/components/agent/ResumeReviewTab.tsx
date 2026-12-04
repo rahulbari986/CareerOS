@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Copy,
   FileText,
-  Loader2,
   Sparkles,
   Upload,
 } from "lucide-react";
@@ -23,12 +22,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError, INVALID_FIELD_CLASS } from "@/components/shared/FieldError";
-import { LoadingCardSkeleton, ModeBadge } from "@/components/shared/StatusStates";
+import { LoadingCardSkeleton } from "@/components/shared/StatusStates";
 
 export function ResumeReviewTab() {
   const { state, setResumeReview, acceptResumeBullet } = useCareerOS();
 
-  const [targetRole, setTargetRole] = useState(state.profile.careerGoal);
+  const [customRole, setCustomRole] = useState<string | null>(null);
+  const targetRole = customRole ?? state.profile.careerGoal;
   const [resumeText, setResumeText] = useState(() => {
     const exp = state.profile.experience.join("\n- ");
     const proj = state.profile.projectsSummary.join("\n- ");
@@ -124,7 +124,7 @@ export function ResumeReviewTab() {
             Resume Input
           </CardTitle>
           <CardDescription>
-            Paste your resume text or upload a <code>.txt</code> / <code>.md</code> file. CareerOS never invents unverified metrics or experience.
+            Paste text or upload a <code>.txt</code> / <code>.md</code> file. Never fabricates metrics.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -143,7 +143,7 @@ export function ResumeReviewTab() {
                 id="rr-role"
                 value={targetRole}
                 onChange={(e) => {
-                  setTargetRole(e.target.value);
+                  setCustomRole(e.target.value);
                   if (error) setError(null);
                 }}
                 placeholder="e.g., AI Full-Stack Engineer"
@@ -213,18 +213,15 @@ export function ResumeReviewTab() {
               />
             </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Reviewing Resume...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4" />
-                  Analyze &amp; Improve Resume
-                </>
-              )}
+            <Button
+              type="submit"
+              variant="ai"
+              pill
+              loading={loading}
+              className="w-full"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Analyze &amp; Improve Resume
             </Button>
           </form>
         </CardContent>
@@ -247,7 +244,7 @@ export function ResumeReviewTab() {
                 Structured Resume Feedback
               </h3>
               <p className="text-sm text-[var(--muted-foreground)] max-w-md mx-auto">
-                Submit your resume text on the left to identify missing role keywords, weak descriptions, and confirmable bullet-point rewrites.
+                Submit your resume on the left for keyword checks and bullet rewrites.
               </p>
             </CardContent>
           </Card>
@@ -258,7 +255,6 @@ export function ResumeReviewTab() {
                 <CardTitle className="font-editorial text-xl">
                   Review for {review.targetRole}
                 </CardTitle>
-                <ModeBadge mode={review.mode} />
               </div>
               <CardDescription>{review.overallSummary}</CardDescription>
             </CardHeader>

@@ -3,15 +3,16 @@
 import React, { useState } from "react";
 import { Bot, CalendarPlus, FileText, Mic } from "lucide-react";
 import { useCareerOS } from "@/hooks/useCareerOS";
+import { ProfileEmptyGate } from "@/components/shared/ProfileRequiredBanner";
+import { LoadingCardSkeleton } from "@/components/shared/StatusStates";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ModeBadge } from "@/components/shared/StatusStates";
 import { AgentChatWorkspace } from "@/components/agent/AgentChatWorkspace";
 import { WeeklyPlanTab } from "@/components/agent/WeeklyPlanTab";
 import { ResumeReviewTab } from "@/components/agent/ResumeReviewTab";
 import { MockInterviewTab } from "@/components/agent/MockInterviewTab";
 
 export default function AgentPage() {
-  const { state, aiMode } = useCareerOS();
+  const { state, isHydrated, isProfileSet } = useCareerOS();
   const [tab, setTab] = useState<"coach" | "weekly" | "resume" | "interview">(
     "coach"
   );
@@ -25,13 +26,12 @@ export default function AgentPage() {
               <Bot className="h-3.5 w-3.5 text-[#246B50]" />
               Personal AI Career Agent
             </span>
-            <ModeBadge mode={aiMode} />
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold tracking-tight">
             Career Intelligence Companion
           </h1>
           <p className="text-sm text-[var(--muted-foreground)]">
-            Context-aware coaching, weekly action plans, resume review, and mock interviews for{" "}
+            Coaching, weekly plans, resume review, and mock interviews for{" "}
             <strong className="text-[var(--foreground)]">
               {state.profile.careerGoal}
             </strong>
@@ -40,7 +40,12 @@ export default function AgentPage() {
         </div>
       </header>
 
-      <Tabs
+      {!isHydrated ? (
+        <LoadingCardSkeleton rows={5} />
+      ) : !isProfileSet ? (
+        <ProfileEmptyGate moduleName="AI Career Agent" />
+      ) : (
+        <Tabs
         value={tab}
         onValueChange={(v) =>
           setTab(v as "coach" | "weekly" | "resume" | "interview")
@@ -81,6 +86,7 @@ export default function AgentPage() {
           <MockInterviewTab />
         </TabsContent>
       </Tabs>
+      )}
     </div>
   );
 }

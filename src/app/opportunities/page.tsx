@@ -42,7 +42,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EmptyState, ModeBadge } from "@/components/shared/StatusStates";
+import { EmptyState } from "@/components/shared/StatusStates";
+import { ProfileEmptyGate } from "@/components/shared/ProfileRequiredBanner";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   OPPORTUNITY_CATEGORIES,
@@ -68,7 +69,8 @@ function formatCategoryLabel(cat: OpportunityCategory): string {
 export default function OpportunitiesPage() {
   const {
     state,
-    aiMode,
+    isHydrated,
+    isProfileSet,
     addOpportunity,
     editOpportunity,
     deleteOpportunity,
@@ -278,43 +280,40 @@ export default function OpportunitiesPage() {
               <Briefcase className="h-3.5 w-3.5 text-[#246B50]" />
               Opportunities · Add → Evaluate Fit → Apply → Track → Follow Up
             </span>
-            <ModeBadge mode={aiMode} />
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold tracking-tight">
             Opportunities &amp; Application Tracker
           </h1>
           <p className="text-sm text-[var(--muted-foreground)] max-w-2xl">
-            Manage real opportunities you add alongside clearly labelled sample placeholders, with Gemini fit assessment and follow-up reminders.
+            Track curated and custom opportunities with AI fit scores and follow-ups.
           </p>
         </div>
 
         <Button
+          variant="primary"
+          pill
           onClick={() => {
             setEditingOpp(null);
             setAddOpen(true);
           }}
           className="shrink-0"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Add Opportunity
         </Button>
       </header>
 
-      {/* Critical Data Integrity Transparency Notice */}
+      {isHydrated && !isProfileSet ? (
+        <ProfileEmptyGate moduleName="Opportunities & Application Tracker" />
+      ) : (
+        <>
+
+      {/* Deadline Tracking Reminder */}
       <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 flex items-start gap-2.5 text-xs text-[var(--muted-foreground)]">
         <Info className="h-4 w-4 text-[#246B50] shrink-0 mt-0.5" />
         <p className="leading-relaxed">
-          <strong className="text-[var(--foreground)]">
-            Data Transparency:
-          </strong>{" "}
-          Live external job-board feeds are not connected. Preloaded listings carry a visible{" "}
-          <strong className="text-[#A54F30] dark:text-[#F09D7D]">SAMPLE</strong>{" "}
-          label and are not live open roles. Add real internships, jobs, hackathons, or scholarships via{" "}
-          <strong>Add Opportunity</strong> — they are marked{" "}
-          <strong className="text-[#246B50] dark:text-[#7CD3AF]">
-            User-Provided
-          </strong>{" "}
-          and persisted locally.
+          Applications, notes, and follow-up dates save locally on this device.
+          Always confirm deadlines on official organizer or company portals.
         </p>
       </div>
 
@@ -415,8 +414,8 @@ export default function OpportunitiesPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Sources</SelectItem>
-                  <SelectItem value="user">User-Provided Only</SelectItem>
-                  <SelectItem value="sample">Sample Listings Only</SelectItem>
+                  <SelectItem value="user">Custom Added Only</SelectItem>
+                  <SelectItem value="sample">Curated Only</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -446,7 +445,7 @@ export default function OpportunitiesPage() {
                 <SelectContent>
                   <SelectItem value="all">All Deadlines</SelectItem>
                   <SelectItem value="dated">Dated Only</SelectItem>
-                  <SelectItem value="sample">Sample Cycle</SelectItem>
+                  <SelectItem value="sample">Rolling Cycle</SelectItem>
                 </SelectContent>
               </Select>
             </CardContent>
@@ -480,9 +479,9 @@ export default function OpportunitiesPage() {
                             {formatCategoryLabel(opp.category)}
                           </Badge>
                           {opp.isSampleData ? (
-                            <Badge variant="terracotta">SAMPLE</Badge>
+                            <Badge variant="outline">Curated</Badge>
                           ) : (
-                            <Badge variant="success">User-Provided</Badge>
+                            <Badge variant="success">Custom</Badge>
                           )}
                           {app && <Badge variant="default">{app.status}</Badge>}
                         </div>
@@ -552,10 +551,9 @@ export default function OpportunitiesPage() {
                       {fit && (
                         <div className="rounded-xl border border-[#246B50]/35 bg-[#246B50]/5 p-3.5 space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-[#246B50] dark:text-[#7CD3AF]">
+                            <span className="text-xs font-semibold text-[#246B50]">
                               AI Opportunity Fit: {fit.fitScore}%
                             </span>
-                            <ModeBadge mode={fit.mode} />
                           </div>
 
                           {fit.matchingSkills.length > 0 && (
@@ -679,9 +677,9 @@ export default function OpportunitiesPage() {
                             {formatCategoryLabel(opp.category)}
                           </Badge>
                           {opp.isSampleData ? (
-                            <Badge variant="terracotta">SAMPLE</Badge>
+                            <Badge variant="outline">Curated</Badge>
                           ) : (
-                            <Badge variant="success">User-Provided</Badge>
+                            <Badge variant="success">Custom</Badge>
                           )}
                         </div>
                         <h3 className="font-editorial text-lg font-semibold">
@@ -821,6 +819,8 @@ export default function OpportunitiesPage() {
           }
         }}
       />
+        </>
+      )}
     </div>
   );
 }

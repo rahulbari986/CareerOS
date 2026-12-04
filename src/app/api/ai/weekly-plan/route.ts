@@ -11,6 +11,7 @@ import { profileSchema } from "@/services/ai/schemas";
 import {
   checkAIRateLimit,
   parseJsonBody,
+  requireAuthenticatedUser,
   sanitizeAIErrorReason,
 } from "@/services/ai/requestGuard";
 import { generateDemoWeeklyPlan } from "@/services/ai/demoFallbacks";
@@ -59,7 +60,10 @@ const weeklyPlanOutputSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const limited = checkAIRateLimit(request, "weekly-plan");
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return authResult.response;
+
+  const limited = checkAIRateLimit(request, "weekly-plan", authResult.email);
   if (limited) return limited;
 
   try {
@@ -212,7 +216,7 @@ export async function POST(request: NextRequest) {
             projects,
             weeklyHoursBudget,
           }),
-          notice: `Live Gemini weekly plan fell back (${msg}). Showing Demo Mode weekly plan.`,
+          notice: `Weekly plan fell back (${msg}). Built focused actions from your active backlog.`,
         });
       }
     }
@@ -229,8 +233,8 @@ export async function POST(request: NextRequest) {
       }),
       notice:
         mode === "live"
-          ? "Live Gemini returned incomplete output. Showing Demo Mode weekly plan."
-          : "Running in Demo Mode (configure GEMINI_API_KEY in .env.local for live Gemini weekly planning).",
+          ? "AI weekly plan returned incomplete output. Built focused actions from your active backlog."
+          : undefined,
     });
   } catch {
     return NextResponse.json(

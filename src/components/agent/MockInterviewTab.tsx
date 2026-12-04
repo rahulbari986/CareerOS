@@ -27,12 +27,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ModeBadge } from "@/components/shared/StatusStates";
 
 export function MockInterviewTab() {
   const { state, addInterviewTurn, updateInterviewTurn } = useCareerOS();
 
-  const [targetRole, setTargetRole] = useState(state.profile.careerGoal);
+  const [customRole, setCustomRole] = useState<string | null>(null);
+  const targetRole = customRole ?? state.profile.careerGoal;
   const [difficulty, setDifficulty] =
     useState<ProjectDifficulty>("intermediate");
   const [questionType, setQuestionType] =
@@ -161,7 +161,7 @@ export function MockInterviewTab() {
             <label className="text-xs font-medium">Target Role</label>
             <Input
               value={targetRole}
-              onChange={(e) => setTargetRole(e.target.value)}
+              onChange={(e) => setCustomRole(e.target.value)}
             />
           </div>
 
@@ -203,21 +203,14 @@ export function MockInterviewTab() {
           <div className="sm:col-span-3">
             <Button
               type="button"
+              variant="primary"
+              pill
+              loading={generating}
               className="w-full"
-              disabled={generating}
               onClick={() => void handleGenerateQuestion()}
             >
-              {generating ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Preparing...
-                </>
-              ) : (
-                <>
-                  <Mic className="h-4 w-4" />
-                  Ask Interview Question
-                </>
-              )}
+              <Mic className="h-4 w-4" aria-hidden="true" />
+              Ask Interview Question
             </Button>
           </div>
         </CardContent>
@@ -242,7 +235,6 @@ export function MockInterviewTab() {
                   {activeTurn.difficulty}
                 </Badge>
               </div>
-              <ModeBadge mode={activeTurn.mode} />
             </div>
             <CardTitle className="font-editorial text-xl pt-2 leading-snug">
               {activeTurn.question}
@@ -354,8 +346,8 @@ export function MockInterviewTab() {
               Role-Specific Mock Interview Practice
             </h3>
             <p className="text-sm text-[var(--muted-foreground)] max-w-md mx-auto">
-              Choose your target role, difficulty, and focus above, then click{" "}
-              <strong>Ask Interview Question</strong> to practice one question at a time.
+              Pick a role, difficulty, and focus above, then click{" "}
+              <strong>Ask Interview Question</strong>.
             </p>
           </CardContent>
         </Card>

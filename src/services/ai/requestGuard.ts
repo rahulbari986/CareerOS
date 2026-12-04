@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 
 const MAX_DEFAULT_BYTES = 131_072; // 128 KB
 const DEFAULT_WINDOW_MS = 60_000; // 1 minute
@@ -66,9 +67,43 @@ export async function parseJsonBody<T = unknown>(
   }
 }
 
+export async function requireAuthenticatedUser(): Promise<
+  | { ok: true; email: string; name: string; image?: string }
+  | { ok: false; response: NextResponse }
+> {
+  try {
+    const session = await auth();
+    const email = session?.user?.email?.toLowerCase().trim();
+    if (!email) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: "Authentication required. Please sign in with Google." },
+          { status: 401 }
+        ),
+      };
+    }
+    return {
+      ok: true,
+      email,
+      name: session?.user?.name?.trim() || "",
+      image: session?.user?.image ?? undefined,
+    };
+  } catch {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Authentication required. Please sign in with Google." },
+        { status: 401 }
+      ),
+    };
+  }
+}
+
 export function checkAIRateLimit(
   request: Request,
   bucket: string,
+  userEmail?: string,
   limit: number = DEFAULT_LIMIT,
   windowMs: number = DEFAULT_WINDOW_MS
 ): NextResponse | null {
@@ -76,7 +111,9 @@ export function checkAIRateLimit(
   const realIp = request.headers.get("x-real-ip");
   const clientIp =
     forwarded?.split(",")[0]?.trim() || realIp?.trim() || "local";
-  const key = `${bucket}:${clientIp}`;
+  const key = userEmail
+    ? `${bucket}:${userEmail}:${clientIp}`
+    : `${bucket}:${clientIp}`;
   const now = Date.now();
   const cutoff = now - windowMs;
 

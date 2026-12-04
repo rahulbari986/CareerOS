@@ -46,11 +46,11 @@ export function ReadinessChart({ items }: ReadinessChartProps) {
       aria-label="Skill Readiness vs. Target Benchmark Chart"
     >
       <p className="sr-only">{summaryText}</p>
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height={240} minWidth={0}>
         <BarChart
           data={data}
           layout="vertical"
-          margin={{ top: 4, right: 18, left: 4, bottom: 4 }}
+          margin={{ top: 6, right: 48, left: 4, bottom: 6 }}
           barGap={4}
         >
           <CartesianGrid
@@ -61,6 +61,7 @@ export function ReadinessChart({ items }: ReadinessChartProps) {
           <XAxis
             type="number"
             domain={[0, 100]}
+            tickFormatter={(v) => `${v}%`}
             tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             axisLine={false}
             tickLine={false}
@@ -68,44 +69,46 @@ export function ReadinessChart({ items }: ReadinessChartProps) {
           <YAxis
             type="category"
             dataKey="name"
-            width={132}
-            tick={{ fontSize: 11, fill: "var(--foreground)" }}
+            width={136}
+            tick={{ fontSize: 11.5, fill: "#12291E", fontWeight: 500 }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
-            cursor={{ fill: "var(--secondary)", opacity: 0.5 }}
+            cursor={{ fill: "var(--secondary)", opacity: 0.45 }}
             contentStyle={{
               backgroundColor: "var(--popover)",
               borderColor: "var(--border)",
-              borderRadius: "8px",
+              borderRadius: "12px",
               fontSize: "12px",
               color: "var(--foreground)",
+              boxShadow: "0 10px 25px -8px rgba(20, 67, 48, 0.16)",
             }}
             formatter={(value: number, key: string) => [
               `${value}%`,
               key === "current" ? "Current Proficiency" : "Target Benchmark",
             ]}
           />
-          <Bar dataKey="current" radius={[0, 4, 4, 0]} barSize={10}>
+          <Bar dataKey="current" radius={[0, 5, 5, 0]} barSize={11}>
             {data.map((entry, idx) => (
               <Cell
                 key={idx}
-                fill={
-                  entry.current >= entry.required
-                    ? "#246B50"
-                    : entry.gap >= 25
-                      ? "#D77B58"
-                      : "#5B5E57"
-                }
+                fill={entry.current >= entry.required ? "#144330" : "#E89238"}
               />
             ))}
           </Bar>
           <Bar
             dataKey="required"
-            fill="#C8D98A"
-            radius={[0, 4, 4, 0]}
-            barSize={6}
+            fill="#DCE8C8"
+            radius={[0, 5, 5, 0]}
+            barSize={8}
+            label={{
+              position: "right",
+              formatter: (val: unknown) => `${val}%`,
+              fill: "#144330",
+              fontSize: 11,
+              fontWeight: 600,
+            }}
           />
         </BarChart>
       </ResponsiveContainer>

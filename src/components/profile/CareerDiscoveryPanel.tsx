@@ -7,7 +7,6 @@ import {
   Check,
   Clock,
   Compass,
-  Loader2,
   Sparkles,
 } from "lucide-react";
 import { useCareerOS } from "@/hooks/useCareerOS";
@@ -21,7 +20,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { LoadingCardSkeleton, ModeBadge } from "@/components/shared/StatusStates";
+import { LoadingCardSkeleton } from "@/components/shared/StatusStates";
 
 export function CareerDiscoveryPanel() {
   const {
@@ -36,7 +35,19 @@ export function CareerDiscoveryPanel() {
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedNotice, setSelectedNotice] = useState<string | null>(null);
 
+  const hasRequiredInputs =
+    state.profile.interests.length > 0 &&
+    (state.profile.technicalSkills.length > 0 ||
+      state.profile.softSkills.length > 0);
+
   async function runAssessment() {
+    if (!hasRequiredInputs) {
+      setError(
+        "Please add at least one interest and one skill in your Profile first before running AI Career Discovery."
+      );
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -132,26 +143,20 @@ export function CareerDiscoveryPanel() {
               Discover 3 Tailored Career Paths
             </CardTitle>
             <CardDescription className="text-[#B6B9B0] max-w-2xl">
-              Evaluates {state.profile.name}&apos;s {state.profile.technicalSkills.length} technical skills,{" "}
-              {state.profile.softSkills.length} soft skills, subjects, and preferred domains.
+              Scores {state.profile.technicalSkills.length} technical skills,{" "}
+              {state.profile.softSkills.length} soft skills, subjects, and interests.
             </CardDescription>
           </div>
           <Button
+            variant="ai"
+            pill
+            loading={loading}
+            disabled={!hasRequiredInputs}
             onClick={() => void runAssessment()}
-            disabled={loading}
-            className="bg-[#C8D98A] text-[#252923] hover:bg-[#B8CB75] shrink-0"
+            className="shrink-0"
           >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Analyzing Profile...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                Run AI Assessment
-              </>
-            )}
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Run AI Assessment
           </Button>
         </CardHeader>
       </Card>
@@ -201,7 +206,6 @@ export function CareerDiscoveryPanel() {
                   {state.profile.name}
                 </strong>
               </span>
-              <ModeBadge mode={state.assessment.mode} />
             </div>
           )}
 

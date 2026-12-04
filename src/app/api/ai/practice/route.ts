@@ -14,6 +14,7 @@ import {
 import {
   checkAIRateLimit,
   parseJsonBody,
+  requireAuthenticatedUser,
   sanitizeAIErrorReason,
 } from "@/services/ai/requestGuard";
 import {
@@ -97,7 +98,10 @@ const PRACTICE_DISCLAIMER =
   "AI practice evaluation is for skill-building feedback only and is not equivalent to an official certification or employer assessment.";
 
 export async function POST(request: NextRequest) {
-  const limited = checkAIRateLimit(request, "practice");
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return authResult.response;
+
+  const limited = checkAIRateLimit(request, "practice", authResult.email);
   if (limited) return limited;
 
   try {
@@ -193,7 +197,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({
             mode: "demo",
             activity: fallback,
-            notice: `Live Gemini practice generation fell back (${errMsg}). Showing Demo Mode sample activity.`,
+            notice: `Practice generator fell back (${errMsg}). Created challenge from local skill bank.`,
           });
         }
       }
@@ -211,7 +215,7 @@ export async function POST(request: NextRequest) {
         activity: fallback,
         notice:
           mode === "live"
-            ? "Live Gemini activity returned incomplete output. Showing Demo Mode exercise."
+            ? "AI challenge output was incomplete. Created challenge from local skill bank."
             : undefined,
       });
     }
@@ -312,7 +316,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           mode: "demo",
           evaluation: fallbackEval,
-          notice: `Live Gemini evaluation fell back (${errMsg}). Showing Demo Mode sample feedback.`,
+          notice: `Evaluation fell back (${errMsg}). Scored using local rubric engine.`,
         });
       }
     }
@@ -328,7 +332,7 @@ export async function POST(request: NextRequest) {
       evaluation: fallbackEval,
       notice:
         mode === "live"
-          ? "Live Gemini evaluation returned incomplete output. Showing Demo Mode feedback."
+          ? "AI evaluation output was incomplete. Scored using local rubric engine."
           : undefined,
     });
   } catch {

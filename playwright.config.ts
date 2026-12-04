@@ -2,7 +2,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
-  fullyParallel: true,
+  timeout: 60_000,
+  fullyParallel: false,
+  workers: 1,
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
   use: {
@@ -20,7 +22,13 @@ export default defineConfig({
     : {
         command: "npm run start",
         url: "http://127.0.0.1:3000",
-        reuseExistingServer: !process.env.CI,
+        reuseExistingServer: false,
         timeout: 120_000,
+        env: {
+          ...process.env,
+          AUTH_SECRET:
+            process.env.AUTH_SECRET ||
+            "careeros-playwright-e2e-test-secret-32chars",
+        },
       },
 });

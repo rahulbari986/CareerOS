@@ -15,6 +15,7 @@ import { profileSchema } from "@/services/ai/schemas";
 import {
   checkAIRateLimit,
   parseJsonBody,
+  requireAuthenticatedUser,
   sanitizeAIErrorReason,
 } from "@/services/ai/requestGuard";
 import {
@@ -97,7 +98,10 @@ const evalOutputSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const limited = checkAIRateLimit(request, "resume");
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return authResult.response;
+
+  const limited = checkAIRateLimit(request, "resume", authResult.email);
   if (limited) return limited;
 
   try {
@@ -194,7 +198,7 @@ export async function POST(request: NextRequest) {
               targetRole: data.targetRole,
               skillGap,
             }),
-            notice: `Live Gemini resume review fell back (${msg}). Showing Demo Mode feedback.`,
+            notice: `Resume review fell back (${msg}). Generated using keyword & rubric analyzer.`,
           });
         }
       }
@@ -207,7 +211,7 @@ export async function POST(request: NextRequest) {
           targetRole: data.targetRole,
           skillGap,
         }),
-        notice: "Running in Demo Mode (sample resume review).",
+        notice: undefined,
       });
     }
 

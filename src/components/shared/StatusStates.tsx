@@ -1,23 +1,9 @@
 import React from "react";
-import { Sparkles, Layers } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import type { AIMode } from "@/types/career";
 
-export function ModeBadge({ mode }: { mode: AIMode }) {
-  if (mode === "live") {
-    return (
-      <Badge variant="success" className="font-medium">
-        <Sparkles className="h-3 w-3" />
-        Live AI Mode (Gemini)
-      </Badge>
-    );
-  }
-  return (
-    <Badge variant="lime" className="font-medium">
-      <Layers className="h-3 w-3" />
-      Demo Mode (Sample AI)
-    </Badge>
-  );
+export function ModeBadge({ mode: _mode }: { mode?: AIMode }) {
+  void _mode;
+  return null;
 }
 
 export function LoadingCardSkeleton({ rows = 3 }: { rows?: number }) {

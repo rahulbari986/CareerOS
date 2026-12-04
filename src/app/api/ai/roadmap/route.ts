@@ -11,6 +11,7 @@ import { profileSchema } from "@/services/ai/schemas";
 import {
   checkAIRateLimit,
   parseJsonBody,
+  requireAuthenticatedUser,
   sanitizeAIErrorReason,
 } from "@/services/ai/requestGuard";
 import { generateDemoRoadmap } from "@/services/ai/demoFallbacks";
@@ -206,7 +207,10 @@ function normalizePriority(raw: string): SkillPriority {
 }
 
 export async function POST(request: NextRequest) {
-  const limited = checkAIRateLimit(request, "roadmap");
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return authResult.response;
+
+  const limited = checkAIRateLimit(request, "roadmap", authResult.email);
   if (limited) return limited;
 
   try {
@@ -407,7 +411,7 @@ export async function POST(request: NextRequest) {
         mode: "demo",
         insufficientContext: false,
         roadmap: fallback,
-        notice: `Live Gemini roadmap request fell back after retry (${lastValidationError}). Showing clearly labelled Demo Mode roadmap.`,
+        notice: `Roadmap generation fell back after retry (${lastValidationError}). Built structured 13-week plan from your gaps.`,
       });
     }
 
@@ -424,8 +428,7 @@ export async function POST(request: NextRequest) {
       mode: "demo",
       insufficientContext: false,
       roadmap: demoRoadmap,
-      notice:
-        "Running in Demo Mode (configure GEMINI_API_KEY in .env.local for live Gemini roadmap generation).",
+      notice: undefined,
     });
   } catch {
     return NextResponse.json(

@@ -36,10 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  EmptyState,
-  ModeBadge,
-} from "@/components/shared/StatusStates";
+import { EmptyState } from "@/components/shared/StatusStates";
 
 interface PracticeStudioTabProps {
   initialSkill?: string;
@@ -73,7 +70,6 @@ export function PracticeStudioTab({
 }: PracticeStudioTabProps) {
   const {
     state,
-    aiMode,
     addPracticeActivity,
     submitPracticeEvaluation,
     confirmPracticeProficiency,
@@ -315,7 +311,6 @@ export function PracticeStudioTab({
               <CardTitle className="font-editorial text-xl">
                 Practice Activity Generator
               </CardTitle>
-              <ModeBadge mode={aiMode} />
             </div>
             <CardDescription>
               Generate hands-on challenges calibrated to your skill rating.
@@ -491,7 +486,7 @@ export function PracticeStudioTab({
           <EmptyState
             icon={<Code2 className="h-5 w-5" />}
             title="Practice Workspace Ready"
-            description="Choose a target skill and activity type on the left to start practicing and receiving structured feedback."
+            description="Pick a skill and format on the left to start a drill."
           />
         ) : (
           <Card>
@@ -506,7 +501,6 @@ export function PracticeStudioTab({
                   </Badge>
                   <Badge variant="outline">{activeActivity.skill}</Badge>
                 </div>
-                <ModeBadge mode={activeActivity.mode} />
               </div>
               <CardTitle className="font-editorial text-2xl pt-1">
                 {activeActivity.title}

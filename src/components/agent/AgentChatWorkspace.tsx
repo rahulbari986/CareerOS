@@ -31,7 +31,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ModeBadge } from "@/components/shared/StatusStates";
 import { SafeMarkdown } from "@/components/shared/SafeMarkdown";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { cn } from "@/lib/utils";
@@ -68,7 +67,6 @@ export function AgentChatWorkspace({
     state,
     metrics,
     nextBestAction,
-    aiMode,
     createAgentConversation,
     selectAgentConversation,
     renameAgentConversation,
@@ -494,13 +492,12 @@ export function AgentChatWorkspace({
                 {activeConversation?.title ?? "CareerOS AI Agent"}
               </h2>
               <p className="text-[11px] text-[var(--muted-foreground)]">
-                Connected to {state.profile.name}&apos;s live profile, skill gaps, roadmap, projects &amp; opportunities
+                Connected to {state.profile.name}&apos;s active profile, skill gaps, roadmap, projects &amp; opportunities
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <ModeBadge mode={aiMode} />
             {messages.some((m) => m.role === "user") && (
               <Button
                 type="button"
@@ -659,11 +656,6 @@ export function AgentChatWorkspace({
                         minute: "2-digit",
                       })}
                     </span>
-                    {!isUser && msg.mode && (
-                      <span>
-                        · {msg.mode === "live" ? "Live Gemini" : "Sample AI"}
-                      </span>
-                    )}
                     {!isUser && (
                       <button
                         type="button"
@@ -737,14 +729,13 @@ export function AgentChatWorkspace({
             />
             <Button
               type="submit"
-              disabled={sending || !input.trim()}
-              className="h-11 px-4 shrink-0"
+              variant="primary"
+              pill
+              loading={sending}
+              disabled={!input.trim()}
+              className="h-11 px-5 shrink-0"
             >
-              {sending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
+              <Send className="h-4 w-4" aria-hidden="true" />
               Send
             </Button>
           </form>

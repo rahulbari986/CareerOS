@@ -11,6 +11,7 @@ import { profileSchema } from "@/services/ai/schemas";
 import {
   checkAIRateLimit,
   parseJsonBody,
+  requireAuthenticatedUser,
   sanitizeAIErrorReason,
 } from "@/services/ai/requestGuard";
 import { generateDemoOpportunityFit } from "@/services/ai/demoFallbacks";
@@ -68,7 +69,10 @@ const fitOutputSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const limited = checkAIRateLimit(request, "opportunity-fit");
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return authResult.response;
+
+  const limited = checkAIRateLimit(request, "opportunity-fit", authResult.email);
   if (limited) return limited;
 
   try {
@@ -189,7 +193,7 @@ export async function POST(request: NextRequest) {
           mode: "demo",
           insufficientContext: false,
           fit: generateDemoOpportunityFit({ profile, skillGap, opportunity }),
-          notice: `Live Gemini fit evaluation failed (${message}). Showing clearly labelled Demo Mode evaluation.`,
+          notice: `Fit evaluation fell back (${message}). Computed using local skill matrix rules.`,
         });
       }
     }
@@ -200,8 +204,8 @@ export async function POST(request: NextRequest) {
       fit: generateDemoOpportunityFit({ profile, skillGap, opportunity }),
       notice:
         mode === "live"
-          ? "Live Gemini call returned incomplete evaluation. Showing Demo Mode fit assessment."
-          : "Running in Demo Mode (configure GEMINI_API_KEY in .env.local for live Gemini opportunity fit).",
+          ? "AI fit response was incomplete. Computed using local skill matrix rules."
+          : undefined,
     });
   } catch {
     return NextResponse.json(

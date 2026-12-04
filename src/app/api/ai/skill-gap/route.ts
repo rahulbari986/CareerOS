@@ -11,6 +11,7 @@ import { profileSchema } from "@/services/ai/schemas";
 import {
   checkAIRateLimit,
   parseJsonBody,
+  requireAuthenticatedUser,
   sanitizeAIErrorReason,
 } from "@/services/ai/requestGuard";
 import { generateDemoSkillGapAnalysis } from "@/services/ai/demoFallbacks";
@@ -53,7 +54,10 @@ interface RawGeminiSkill {
 }
 
 export async function POST(request: NextRequest) {
-  const limited = checkAIRateLimit(request, "skill-gap");
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return authResult.response;
+
+  const limited = checkAIRateLimit(request, "skill-gap", authResult.email);
   if (limited) return limited;
 
   try {
@@ -246,7 +250,7 @@ export async function POST(request: NextRequest) {
           mode: "demo",
           insufficientContext: false,
           analysis: fallback,
-          notice: `Live Gemini request failed (${message}). Showing clearly labelled Demo Mode sample analysis instead.`,
+          notice: `Skill analysis fell back (${message}). Computed matrix from your tracked ratings.`,
         });
       }
     }
@@ -258,8 +262,8 @@ export async function POST(request: NextRequest) {
       analysis: fallback,
       notice:
         mode === "live"
-          ? "Live Gemini call did not return structured skills. Showing Demo Mode sample analysis."
-          : "Running in Demo Mode (configure GEMINI_API_KEY in .env.local for live Gemini analysis).",
+          ? "AI skill response did not return structured items. Computed matrix from your tracked ratings."
+          : undefined,
     });
   } catch {
     return NextResponse.json(

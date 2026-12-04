@@ -1,6 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { createDemoState } from "@/services/storage/demoData";
+
+const { mockAuth } = vi.hoisted(() => ({
+  mockAuth: vi.fn(),
+}));
+
+vi.mock("@/auth", () => ({
+  auth: mockAuth,
+}));
+
 import * as aiClient from "@/services/ai/client";
 import { POST as assessPost } from "@/app/api/ai/assess/route";
 import { POST as chatPost } from "@/app/api/ai/chat/route";
@@ -25,6 +34,12 @@ function makeReq(path: string, payload: unknown, ip: string): NextRequest {
 }
 
 describe("Live Gemini execution, schema repair & sanitized fallback", () => {
+  beforeEach(() => {
+    mockAuth.mockResolvedValue({
+      user: { email: "student@gmail.com", name: "Test Student" },
+    });
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });

@@ -9,7 +9,6 @@ import {
   BookmarkCheck,
   ExternalLink,
   FolderKanban,
-  Loader2,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -34,8 +33,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   EmptyState,
   LoadingCardSkeleton,
-  ModeBadge,
 } from "@/components/shared/StatusStates";
+import { ProfileEmptyGate } from "@/components/shared/ProfileRequiredBanner";
 import { ProjectWorkspaceDialog } from "@/components/projects/ProjectWorkspaceDialog";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
@@ -45,7 +44,8 @@ type DifficultyFilter = "all" | ProjectDifficulty;
 export default function ProjectsPage() {
   const {
     state,
-    aiMode,
+    isHydrated,
+    isProfileSet,
     addGeneratedProjects,
     toggleSaveProject,
     updateProjectDetails,
@@ -185,34 +185,31 @@ export default function ProjectsPage() {
               <FolderKanban className="h-3.5 w-3.5 text-[#246B50]" />
               Project Builder · Discover → Plan → Build → Showcase
             </span>
-            <ModeBadge mode={aiMode} />
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold tracking-tight">
-            Portfolio Projects for {state.profile.careerGoal}
+            Portfolio Projects for {state.profile.careerGoal || "Your Career Goal"}
           </h1>
           <p className="text-sm text-[var(--muted-foreground)] max-w-2xl">
-            Targeted builds closing your skill gaps with editable milestones, roadmap integration, and portfolio links.
+            Scoped builds closing skill gaps with milestones and portfolio links.
           </p>
         </div>
 
         <Button
+          variant="ai"
+          pill
+          loading={loading}
           onClick={() => void handleGenerateProjects()}
-          disabled={loading}
           className="shrink-0"
         >
-          {loading ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Generating Ideas...
-            </>
-          ) : (
-            <>
-              <Sparkles className="h-4 w-4" />
-              Generate AI Project Ideas
-            </>
-          )}
+          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          Generate AI Project Ideas
         </Button>
       </header>
+
+      {isHydrated && !isProfileSet ? (
+        <ProfileEmptyGate moduleName="Project Builder" />
+      ) : (
+        <>
 
       {error && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-800 dark:text-rose-200">
@@ -293,7 +290,7 @@ export default function ProjectsPage() {
         <EmptyState
           icon={<FolderKanban className="h-5 w-5" />}
           title="No projects in this view"
-          description="Generate personalized AI project recommendations or switch filters above."
+          description="Generate project ideas or adjust filters above."
           action={
             <Button onClick={() => void handleGenerateProjects()}>
               <Sparkles className="h-4 w-4" />
@@ -337,7 +334,6 @@ export default function ProjectsPage() {
                           {statusText}
                         </Badge>
                       </div>
-                      <ModeBadge mode={proj.mode} />
                     </div>
 
                     <CardTitle className="font-editorial text-xl pt-2">
@@ -434,7 +430,7 @@ export default function ProjectsPage() {
             Portfolio Showcase ({completedPortfolio.length} Completed)
           </h2>
           <p className="text-sm text-[var(--muted-foreground)]">
-            Completed projects automatically surface here and feed into your Personal AI Career Agent context.
+            Completed projects appear here and inform the AI Agent.
           </p>
         </div>
 
@@ -442,7 +438,7 @@ export default function ProjectsPage() {
           <EmptyState
             icon={<FolderKanban className="h-5 w-5" />}
             title="No Completed Projects in Portfolio Yet"
-            description="Mark a project as Completed inside its Workspace to publish it to your Portfolio Showcase."
+            description="Mark a project Completed in its Workspace to publish it here."
           />
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
@@ -557,6 +553,8 @@ export default function ProjectsPage() {
           }
         }}
       />
+        </>
+      )}
     </div>
   );
 }

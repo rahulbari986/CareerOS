@@ -12,7 +12,6 @@ import {
   ExternalLink,
   FolderKanban,
   GraduationCap,
-  Loader2,
   Map as MapIcon,
   Pencil,
   Play,
@@ -47,8 +46,8 @@ import {
 import {
   EmptyState,
   LoadingCardSkeleton,
-  ModeBadge,
 } from "@/components/shared/StatusStates";
+import { ProfileEmptyGate } from "@/components/shared/ProfileRequiredBanner";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { LearningResourceDialog } from "@/components/learning/LearningResourceDialog";
 import { PracticeStudioTab } from "@/components/learning/PracticeStudioTab";
@@ -66,7 +65,8 @@ function LearningHubContent() {
     state,
     metrics,
     nextLearningAction,
-    aiMode,
+    isHydrated,
+    isProfileSet,
     addGeneratedLearningRecommendations,
     updateLearningResource,
     setLearningResourceStatus,
@@ -298,17 +298,16 @@ function LearningHubContent() {
               <GraduationCap className="h-3.5 w-3.5 text-[#246B50]" />
               Guided Learning Workspace
             </span>
-            <ModeBadge mode={aiMode} />
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold tracking-tight">
             Personal Learning Hub
           </h1>
           <p className="text-sm text-[var(--muted-foreground)] max-w-2xl">
-            Targeted resources and hands-on practice tied directly to{" "}
+            Curated study resources and practice drills for{" "}
             <strong className="text-[var(--foreground)]">
-              {state.profile.careerGoal}
-            </strong>{" "}
-            gaps, 90-day roadmap tasks, and portfolio projects.
+              {state.profile.careerGoal || "your career goal"}
+            </strong>
+            .
           </p>
         </div>
 
@@ -316,33 +315,32 @@ function LearningHubContent() {
           <Button
             type="button"
             variant="outline"
+            pill
             onClick={() => {
               setEditingResource(null);
               setDialogOpen(true);
             }}
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Add Resource
           </Button>
           <Button
             type="button"
+            variant="ai"
+            pill
+            loading={loadingRecs}
             onClick={handleGenerateRecommendations}
-            disabled={loadingRecs}
           >
-            {loadingRecs ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Curating...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                Recommend Learning
-              </>
-            )}
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Recommend Learning
           </Button>
         </div>
       </header>
+
+      {isHydrated && !isProfileSet ? (
+        <ProfileEmptyGate moduleName="Personal Learning Hub" />
+      ) : (
+        <>
 
       {/* Telemetry & Guided Learning Path */}
       <section className="grid gap-4 lg:grid-cols-12">
@@ -735,6 +733,8 @@ function LearningHubContent() {
           }
         }}
       />
+        </>
+      )}
     </div>
   );
 }

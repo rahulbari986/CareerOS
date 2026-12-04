@@ -11,6 +11,7 @@ import { profileSchema } from "@/services/ai/schemas";
 import {
   checkAIRateLimit,
   parseJsonBody,
+  requireAuthenticatedUser,
   sanitizeAIErrorReason,
 } from "@/services/ai/requestGuard";
 import { generateDemoProjects } from "@/services/ai/demoFallbacks";
@@ -69,7 +70,10 @@ function normalizeDifficulty(raw: string): ProjectDifficulty {
 }
 
 export async function POST(request: NextRequest) {
-  const limited = checkAIRateLimit(request, "projects");
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return authResult.response;
+
+  const limited = checkAIRateLimit(request, "projects", authResult.email);
   if (limited) return limited;
 
   try {
@@ -264,7 +268,7 @@ export async function POST(request: NextRequest) {
             skillGap,
             existingProjects,
           }),
-          notice: `Live Gemini call failed (${message}). Showing clearly labelled Demo Mode project ideas.`,
+          notice: `Project generator fell back (${message}). Generated tracks from your skill gaps.`,
         });
       }
     }
@@ -279,8 +283,8 @@ export async function POST(request: NextRequest) {
       }),
       notice:
         mode === "live"
-          ? "Live Gemini call returned incomplete output. Showing clearly labelled Demo Mode project ideas."
-          : "Running in Demo Mode (configure GEMINI_API_KEY in .env.local for live Gemini project ideas).",
+          ? "AI project response was incomplete. Generated tracks from your skill gaps."
+          : undefined,
     });
   } catch {
     return NextResponse.json(

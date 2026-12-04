@@ -15,6 +15,8 @@ export interface SkillEntry {
 export interface StudentProfile {
   id: string;
   name: string;
+  email?: string;
+  image?: string;
   educationLevel: EducationLevel;
   degree: string;
   branch: string;

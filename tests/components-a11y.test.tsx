@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import axe from "axe-core";
 import { FieldError } from "@/components/shared/FieldError";
 import { SafeMarkdown } from "@/components/shared/SafeMarkdown";
-import { EmptyState, ModeBadge } from "@/components/shared/StatusStates";
+import { EmptyState, LoadingCardSkeleton } from "@/components/shared/StatusStates";
 import { AddPersonalTaskDialog } from "@/components/roadmap/AddPersonalTaskDialog";
 import { OpportunityFormDialog } from "@/components/opportunities/OpportunityFormDialog";
 
@@ -58,11 +58,10 @@ describe("UI components, inline validation, XSS safety & WCAG accessibility", ()
     expect(screen.getByText("TypeScript")).toBeTruthy();
   });
 
-  it("displays explicit Demo vs Live AI mode badges and guided empty states", async () => {
+  it("renders guided empty states and loading skeletons cleanly without mode banner noise", async () => {
     const { container } = render(
       <main>
-        <ModeBadge mode="demo" />
-        <ModeBadge mode="live" />
+        <LoadingCardSkeleton rows={2} />
         <EmptyState
           icon={<span aria-hidden="true">★</span>}
           title="No roadmap yet"
@@ -71,8 +70,7 @@ describe("UI components, inline validation, XSS safety & WCAG accessibility", ()
         />
       </main>
     );
-    expect(screen.getByText(/Demo Mode \(Sample AI\)/i)).toBeTruthy();
-    expect(screen.getByText(/Live AI Mode \(Gemini\)/i)).toBeTruthy();
+    expect(container.textContent).not.toMatch(/Demo Mode|Live AI Mode|Sample AI/i);
     expect(screen.getByText("No roadmap yet")).toBeTruthy();
 
     const results = await axe.run(container);

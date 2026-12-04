@@ -186,7 +186,7 @@ export function deriveDashboardMetrics(
   const projectFactor =
     savedProjectsCount > 0
       ? Math.min(100, Math.round((completedProjectsCount / savedProjectsCount) * 60 + 40))
-      : 20;
+      : 0;
 
   // Weighted readiness derived strictly from saved student data
   const overallReadiness = Math.round(

@@ -283,6 +283,36 @@ function ConstellationNodeMesh({
   );
 }
 
+function OrbitalTelemetryRings({ animate }: { animate: boolean }) {
+  const outerRingRef = useRef<THREE.Mesh | null>(null);
+  const innerRingRef = useRef<THREE.Mesh | null>(null);
+
+  useFrame((_, delta) => {
+    if (!animate) return;
+    const dt = Math.min(delta, 0.05);
+    if (outerRingRef.current) {
+      outerRingRef.current.rotation.z += dt * 0.16;
+    }
+    if (innerRingRef.current) {
+      innerRingRef.current.rotation.z -= dt * 0.24;
+      innerRingRef.current.rotation.x += dt * 0.08;
+    }
+  });
+
+  return (
+    <group position={[0, 0.05, 0]}>
+      <mesh ref={outerRingRef} rotation={[Math.PI / 2.3, 0.18, 0]}>
+        <torusGeometry args={[1.95, 0.008, 12, 96]} />
+        <meshBasicMaterial color="#2E8563" transparent opacity={0.28} />
+      </mesh>
+      <mesh ref={innerRingRef} rotation={[-Math.PI / 3.2, 0.45, 0]}>
+        <torusGeometry args={[1.32, 0.006, 10, 72]} />
+        <meshBasicMaterial color="#C8D98A" transparent opacity={0.22} />
+      </mesh>
+    </group>
+  );
+}
+
 function ConstellationRig({
   selectedId,
   hoveredId,
@@ -325,6 +355,7 @@ function ConstellationRig({
   return (
     <group ref={rigRef}>
       <AmbientParticles count={particleCount} animate={animate} />
+      <OrbitalTelemetryRings animate={animate} />
 
       {/* Connecting Constellation Lines */}
       {CONSTELLATION_EDGES.map(([fromId, toId]) => {
@@ -530,17 +561,34 @@ export function HeroConstellation() {
   const showCanvas = webglOk && !webglLost;
 
   return (
-    <div ref={containerRef} className="space-y-4">
-      <div className="relative h-[320px] sm:h-[440px] lg:h-[510px] w-full overflow-hidden rounded-2xl border border-[#F7F6F2]/10 bg-[#121611]">
-        {/* Subtle radial dark backdrop gradient (restrained, zero neon) */}
+    <div ref={containerRef} className="space-y-3">
+      <div className="relative h-[340px] sm:h-[430px] lg:h-[470px] w-full overflow-hidden rounded-2xl border border-[#F7F6F2]/14 bg-[#0D110D] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.75)]">
+        {/* Radial spatial atmosphere */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              "radial-gradient(circle at 50% 48%, rgba(36,107,80,0.18) 0%, rgba(18,22,17,0.92) 65%)",
+              "radial-gradient(circle at 50% 42%, rgba(36,107,80,0.22) 0%, rgba(13,17,13,0.92) 68%)",
           }}
         />
+
+        {/* Top HUD Status Bar */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between rounded-lg border border-[#F7F6F2]/10 bg-[#0A0D0A]/75 px-3 py-1.5 backdrop-blur-md">
+          <div className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#3CA37C]" />
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#B6B9B0]">
+              Spatial Career Graph
+            </span>
+          </div>
+          <span className="font-mono text-[10px] tracking-wider text-[#C8D98A]">
+            {CONSTELLATION_NODES.length} NODES · ACTIVE: {activeNode.label.toUpperCase()}
+          </span>
+        </div>
+
+        {/* Precision HUD Corner Ticks */}
+        <span aria-hidden="true" className="pointer-events-none absolute top-2 left-2 h-2.5 w-2.5 border-t border-l border-[#C8D98A]/35" />
+        <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 h-2.5 w-2.5 border-t border-r border-[#C8D98A]/35" />
 
         {showCanvas ? (
           <Canvas
@@ -610,9 +658,9 @@ export function HeroConstellation() {
         </div>
       </div>
 
-      {/* Keyboard-Accessible Constellation Node Switcher */}
+      {/* Keyboard-Accessible Aligned 4x2 Constellation Node Dock */}
       <div
-        className="flex flex-wrap gap-1.5"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-2"
         role="group"
         aria-label="CareerOS constellation nodes"
       >
@@ -625,13 +673,18 @@ export function HeroConstellation() {
               onClick={() => setSelectedId(node.id)}
               onMouseEnter={() => setHoveredId(node.id)}
               onMouseLeave={() => setHoveredId(null)}
-              className={`min-h-[28px] rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8D98A] ${
+              className={`min-h-[34px] flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8D98A] ${
                 active
-                  ? "border-[#C8D98A]/60 bg-[#246B50]/35 text-[#F7F6F2] font-medium"
-                  : "border-[#F7F6F2]/12 bg-[#151914] text-[#9EA397] hover:border-[#F7F6F2]/30 hover:text-[#F7F6F2]"
+                  ? "border-[#C8D98A]/65 bg-[#246B50]/35 text-[#F7F6F2] font-medium shadow-[0_0_20px_-6px_rgba(200,217,138,0.4)]"
+                  : "border-[#F7F6F2]/12 bg-[#121611]/90 text-[#A8ACA2] hover:border-[#F7F6F2]/30 hover:text-[#F7F6F2]"
               }`}
             >
-              {node.label}
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: node.color }}
+              />
+              <span className="truncate">{node.label}</span>
             </button>
           );
         })}

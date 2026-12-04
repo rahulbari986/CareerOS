@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/auth", () => ({
+  auth: vi.fn(),
+}));
+
 import { profileSchema } from "@/services/ai/schemas";
 import {
   checkAIRateLimit,
@@ -53,10 +58,18 @@ describe("AI schemas, request guards & prompt isolation", () => {
       });
 
     for (let i = 0; i < 5; i++) {
-      expect(checkAIRateLimit(req(), "test-bucket", 5, 60_000)).toBeNull();
+      expect(
+        checkAIRateLimit(req(), "test-bucket", "student@gmail.com", 5, 60_000)
+      ).toBeNull();
     }
 
-    const limited = checkAIRateLimit(req(), "test-bucket", 5, 60_000);
+    const limited = checkAIRateLimit(
+      req(),
+      "test-bucket",
+      "student@gmail.com",
+      5,
+      60_000
+    );
     expect(limited).not.toBeNull();
     expect(limited?.status).toBe(429);
     expect(Number(limited?.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);

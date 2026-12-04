@@ -2,14 +2,37 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { SessionContext } from "next-auth/react";
 import { CareerOSProvider, useCareerOS } from "@/hooks/useCareerOS";
 import { createDemoState } from "@/services/storage/demoData";
+import { createEmptyUserState } from "@/services/storage/emptyState";
+
+const TEST_SESSION = {
+  data: {
+    user: {
+      email: "riya@gmail.com",
+      name: "Riya Sharma",
+    },
+    expires: "2099-01-01T00:00:00.000Z",
+  },
+  status: "authenticated" as const,
+  update: vi.fn(),
+};
 
 describe("CareerOSProvider complete state & cross-module synchronization", () => {
   const store = new Map<string, string>();
 
+  let mockServerWorkspace = createEmptyUserState({
+    email: "riya@gmail.com",
+    name: "Riya Sharma",
+  });
+
   beforeEach(() => {
     store.clear();
+    mockServerWorkspace = createEmptyUserState({
+      email: "riya@gmail.com",
+      name: "Riya Sharma",
+    });
     Object.defineProperty(window, "localStorage", {
       configurable: true,
       value: {
@@ -24,13 +47,41 @@ describe("CareerOSProvider complete state & cross-module synchronization", () =>
     });
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          liveAiAvailable: false,
-          mode: "demo",
-          model: "demo-fallback",
-        }),
+      vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes("/api/workspace")) {
+          const method = (init?.method || "GET").toUpperCase();
+          if (method === "DELETE") {
+            mockServerWorkspace = createEmptyUserState({
+              email: "riya@gmail.com",
+              name: "Riya Sharma",
+            });
+            return {
+              ok: true,
+              json: async () => ({ workspace: mockServerWorkspace }),
+            };
+          }
+          if (method === "PUT" && typeof init?.body === "string") {
+            const parsed = JSON.parse(init.body) as { workspace?: typeof mockServerWorkspace };
+            if (parsed.workspace) mockServerWorkspace = parsed.workspace;
+            return {
+              ok: true,
+              json: async () => ({ workspace: mockServerWorkspace }),
+            };
+          }
+          return {
+            ok: true,
+            json: async () => ({ workspace: mockServerWorkspace }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            liveAiAvailable: false,
+            mode: "demo",
+            model: "demo-fallback",
+          }),
+        };
       })
     );
   });
@@ -40,24 +91,36 @@ describe("CareerOSProvider complete state & cross-module synchronization", () =>
     vi.unstubAllGlobals();
   });
 
-  it("hydrates demo state and exercises profile, skill, roadmap, learning, project, opportunity & agent workflows", async () => {
+  it("hydrates clean empty workspace per email and exercises full cross-module workflows", async () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <CareerOSProvider>{children}</CareerOSProvider>
+      <SessionContext.Provider value={TEST_SESSION}>
+        <CareerOSProvider>{children}</CareerOSProvider>
+      </SessionContext.Provider>
     );
 
     const { result } = renderHook(() => useCareerOS(), { wrapper });
     await waitFor(() => expect(result.current.isHydrated).toBe(true));
 
+    expect(result.current.isProfileSet).toBe(false);
+    expect(result.current.state.projects).toEqual([]);
+    expect(result.current.state.opportunities).toEqual([]);
+
     const demo = createDemoState();
-    expect(result.current.state.profile.name).toBe(demo.profile.name);
 
     // Profile + goal selection
     act(() => {
       result.current.updateProfile({
         ...result.current.state.profile,
+        degree: "B.Tech",
+        branch: "CSE",
+        subjects: ["OS"],
+        technicalSkills: [
+          { name: "TypeScript", proficiency: 80, category: "technical" },
+        ],
         careerGoal: "Cloud Platform Engineer",
       });
     });
+    expect(result.current.isProfileSet).toBe(true);
     expect(result.current.state.profile.careerGoal).toBe(
       "Cloud Platform Engineer"
     );
@@ -106,7 +169,10 @@ describe("CareerOSProvider complete state & cross-module synchronization", () =>
       )
     ).toBe(false);
 
-    // Roadmap tasks: toggle, add, edit, reschedule, adjust budget, delete
+    // Roadmap tasks: generate/set roadmap then toggle, add, edit, reschedule, adjust budget, delete
+    act(() => {
+      result.current.setRoadmap(demo.roadmap!);
+    });
     const firstTaskId =
       result.current.state.roadmap?.phases[0]?.weeks[0]?.tasks[0]?.id;
     expect(firstTaskId).toBeDefined();
@@ -139,6 +205,9 @@ describe("CareerOSProvider complete state & cross-module synchronization", () =>
     }
 
     // Projects & milestones
+    act(() => {
+      result.current.addGeneratedProjects(demo.projects.slice(0, 1));
+    });
     const firstProjId = result.current.state.projects[0]!.id;
     act(() => {
       result.current.toggleSaveProject(firstProjId);
@@ -369,12 +438,17 @@ describe("CareerOSProvider complete state & cross-module synchronization", () =>
     await act(async () => {
       await result.current.resetDemoData();
     });
-    expect(result.current.state.profile.name).toBe(demo.profile.name);
+    expect(result.current.isProfileSet).toBe(false);
+    expect(result.current.state.profile.careerGoal).toBe("");
+    expect(result.current.state.projects).toEqual([]);
   });
 
   it("enforces validation & duplicate guards on learning resources and syncs completed resources to roadmap tasks", async () => {
+    mockServerWorkspace = createDemoState();
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <CareerOSProvider>{children}</CareerOSProvider>
+      <SessionContext.Provider value={TEST_SESSION}>
+        <CareerOSProvider>{children}</CareerOSProvider>
+      </SessionContext.Provider>
     );
 
     const { result } = renderHook(() => useCareerOS(), { wrapper });

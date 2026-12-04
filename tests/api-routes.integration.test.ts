@@ -1,7 +1,17 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { createDemoState } from "@/services/storage/demoData";
+
+const { mockAuth } = vi.hoisted(() => ({
+  mockAuth: vi.fn(),
+}));
+
+vi.mock("@/auth", () => ({
+  auth: mockAuth,
+}));
+
 import { GET as statusGet } from "@/app/api/ai/status/route";
+import { GET as workspaceGet, PUT as workspacePut, DELETE as workspaceDelete } from "@/app/api/workspace/route";
 import { POST as assessPost } from "@/app/api/ai/assess/route";
 import { POST as skillGapPost } from "@/app/api/ai/skill-gap/route";
 import { POST as roadmapPost } from "@/app/api/ai/roadmap/route";
@@ -31,12 +41,42 @@ describe("AI API route integration & negative handling (Demo Mode)", () => {
     delete process.env.GEMINI_API_KEY;
   });
 
+  beforeEach(() => {
+    mockAuth.mockResolvedValue({
+      user: { email: "student@gmail.com", name: "Test Student" },
+    });
+  });
+
   afterAll(() => {
     if (originalKey !== undefined) {
       process.env.GEMINI_API_KEY = originalKey;
     } else {
       delete process.env.GEMINI_API_KEY;
     }
+  });
+
+  it("rejects unauthenticated requests with 401 on workspace and AI routes", async () => {
+    mockAuth.mockResolvedValue(null);
+
+    expect((await workspaceGet()).status).toBe(401);
+    expect(
+      (
+        await workspacePut(
+          new Request("http://localhost/api/workspace", {
+            method: "PUT",
+            body: JSON.stringify({}),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect((await workspaceDelete()).status).toBe(401);
+    expect(
+      (
+        await assessPost(
+          makeReq("/api/ai/assess", JSON.stringify({ profile: {} }), "198.51.100.2")
+        )
+      ).status
+    ).toBe(401);
   });
 
   it("reports Demo Mode cleanly when GEMINI_API_KEY is absent", async () => {

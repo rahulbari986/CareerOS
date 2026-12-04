@@ -13,7 +13,6 @@ import {
   Clock,
   FolderKanban,
   Info,
-  Loader2,
   Map,
   Plus,
   RefreshCw,
@@ -34,8 +33,8 @@ import { Progress } from "@/components/ui/progress";
 import {
   EmptyState,
   LoadingCardSkeleton,
-  ModeBadge,
 } from "@/components/shared/StatusStates";
+import { ProfileEmptyGate } from "@/components/shared/ProfileRequiredBanner";
 import { TaskDetailsDialog } from "@/components/roadmap/TaskDetailsDialog";
 import { AddPersonalTaskDialog } from "@/components/roadmap/AddPersonalTaskDialog";
 import { WeeklyReviewDialog } from "@/components/roadmap/WeeklyReviewDialog";
@@ -45,7 +44,8 @@ export default function RoadmapWorkspacePage() {
   const {
     state,
     metrics,
-    aiMode,
+    isHydrated,
+    isProfileSet,
     setRoadmap,
     toggleRoadmapTask,
     addPersonalRoadmapTask,
@@ -181,7 +181,6 @@ export default function RoadmapWorkspacePage() {
               <Map className="h-3.5 w-3.5 text-[#246B50]" />
               90-Day Adaptive Career Roadmap
             </span>
-            <ModeBadge mode={roadmap?.mode ?? aiMode} />
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold tracking-tight">
             {state.profile.careerGoal || "Your Career Roadmap"}
@@ -200,30 +199,30 @@ export default function RoadmapWorkspacePage() {
             <Button
               variant="outline"
               size="sm"
+              pill
               onClick={() => setReviewOpen(true)}
             >
-              <ClipboardList className="h-4 w-4" />
+              <ClipboardList className="h-4 w-4" aria-hidden="true" />
               Weekly Review
             </Button>
           )}
           <Button
+            variant="ai"
+            pill
+            effect="reset"
+            loading={loading}
             onClick={() => void handleGenerateRoadmap()}
-            disabled={loading}
           >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Generating 13 Weeks...
-              </>
-            ) : (
-              <>
-                <RefreshCw className="h-4 w-4" />
-                {roadmap?.isOutdated ? "Adapt Roadmap" : "Regenerate AI Roadmap"}
-              </>
-            )}
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            {roadmap?.isOutdated ? "Adapt Roadmap" : "Regenerate AI Roadmap"}
           </Button>
         </div>
       </header>
+
+      {isHydrated && !isProfileSet ? (
+        <ProfileEmptyGate moduleName="90-Day Adaptive Career Roadmap" />
+      ) : (
+        <>
 
       {/* Outdated / Goal-Changed Banner */}
       {roadmap?.isOutdated && (
@@ -232,7 +231,7 @@ export default function RoadmapWorkspacePage() {
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>
               {roadmap.outdatedReason ||
-                "Your skills or career goal changed. Adapt the roadmap to refresh upcoming milestones while preserving completed tasks."}
+                "Profile changed. Adapt roadmap while keeping completed work."}
             </span>
           </div>
           <Button
@@ -779,6 +778,8 @@ export default function RoadmapWorkspacePage() {
           onRescheduleOverdue={handleRescheduleOverdue}
           onAdjustWorkload={adjustWeeklyHoursBudget}
         />
+      )}
+        </>
       )}
     </div>
   );

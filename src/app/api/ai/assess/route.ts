@@ -10,12 +10,15 @@ import { buildCareerAssessmentPrompt } from "@/services/ai/prompts";
 import {
   checkAIRateLimit,
   parseJsonBody,
+  requireAuthenticatedUser,
 } from "@/services/ai/requestGuard";
-import { generateDemoCareerRecommendations } from "@/services/ai/demoFallbacks";
 import type { CareerRecommendation, StudentProfile } from "@/types/career";
 
 export async function POST(request: NextRequest) {
-  const limited = checkAIRateLimit(request, "assess");
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return authResult.response;
+
+  const limited = checkAIRateLimit(request, "assess", authResult.email);
   if (limited) return limited;
 
   try {
@@ -35,8 +38,31 @@ export async function POST(request: NextRequest) {
     }
 
     const profile: StudentProfile = parsed.data;
+    if (
+      profile.interests.length === 0 ||
+      (profile.technicalSkills.length === 0 && profile.softSkills.length === 0)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Please add at least one interest and one skill in your profile before running AI Career Discovery.",
+        },
+        { status: 400 }
+      );
+    }
+
     const mode = getAIMode();
     const client = createGeminiClient();
+
+    if (mode !== "live" || !client) {
+      return NextResponse.json(
+        {
+          error:
+            "Live Gemini AI is not configured. Add GEMINI_API_KEY in .env.local.",
+        },
+        { status: 503 }
+      );
+    }
 
     if (mode === "live" && client) {
       try {
@@ -89,20 +115,19 @@ export async function POST(request: NextRequest) {
             recommendations: json.recommendations.slice(0, 3),
           });
         }
-      } catch {
-        // Fall back safely to demo recommendations if Gemini request fails
+      } catch (err) {
+        console.error("[AI assess] Gemini error:", err);
+        return NextResponse.json(
+          { error: "Live AI career discovery failed. Please try again." },
+          { status: 502 }
+        );
       }
     }
 
-    const recommendations = generateDemoCareerRecommendations(profile);
-    return NextResponse.json({
-      mode: "demo",
-      recommendations,
-      notice:
-        mode === "live"
-          ? "Live Gemini call fell back to sample recommendations."
-          : "Running in Demo Mode (configure GEMINI_API_KEY for live Gemini synthesis).",
-    });
+    return NextResponse.json(
+      { error: "Live AI did not return career recommendations. Please try again." },
+      { status: 502 }
+    );
   } catch {
     return NextResponse.json(
       { error: "Failed to process career assessment request." },

@@ -204,7 +204,7 @@ export function WeeklyReviewDialog({
               onValueChange={([v]) => onAdjustWorkload(v ?? budget)}
             />
             <p className="text-[11px] text-[var(--muted-foreground)]">
-              Future AI roadmap regenerations adapt weekly task load to fit this budget.
+              Upcoming roadmap regenerations scale tasks to this budget.
             </p>
           </div>
         </div>

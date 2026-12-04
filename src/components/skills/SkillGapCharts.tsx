@@ -58,7 +58,7 @@ export function SkillRadarChart({ items }: { items: SkillGapItem[] }) {
       aria-label="Proficiency Radar Chart (1 to 5 Scale)"
     >
       <p className="sr-only">{radarSummary}</p>
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height={288} minWidth={0}>
         <RadarChart data={data} outerRadius="72%">
           <PolarGrid stroke="var(--border)" />
           <PolarAngleAxis
@@ -129,7 +129,7 @@ export function SkillComparisonBarChart({ items }: { items: SkillGapItem[] }) {
       aria-label="Current vs Required Skill Bars Chart"
     >
       <p className="sr-only">{barSummary}</p>
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height={288} minWidth={0}>
         <BarChart
           data={data}
           layout="vertical"

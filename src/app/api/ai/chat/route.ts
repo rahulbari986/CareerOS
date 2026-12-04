@@ -11,6 +11,7 @@ import { profileSchema } from "@/services/ai/schemas";
 import {
   checkAIRateLimit,
   parseJsonBody,
+  requireAuthenticatedUser,
   sanitizeAIErrorReason,
 } from "@/services/ai/requestGuard";
 import { generateDemoAgentReply } from "@/services/ai/demoFallbacks";
@@ -115,7 +116,10 @@ const chatOutputSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const limited = checkAIRateLimit(request, "chat");
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return authResult.response;
+
+  const limited = checkAIRateLimit(request, "chat", authResult.email);
   if (limited) return limited;
 
   try {
@@ -330,7 +334,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           mode: "demo",
           ...fallback,
-          notice: `Live Gemini chat fell back (${errMsg}). Showing Demo Mode sample guidance.`,
+          notice: `AI response fell back (${errMsg}). Generated using built-in career guidance.`,
         });
       }
     }
@@ -350,8 +354,8 @@ export async function POST(request: NextRequest) {
       ...fallback,
       notice:
         mode === "live"
-          ? "Live Gemini call returned incomplete output. Showing Demo Mode guidance."
-          : "Running in Demo Mode (configure GEMINI_API_KEY in .env.local for live Gemini coaching).",
+          ? "AI response was incomplete. Generated using built-in career guidance."
+          : undefined,
     });
   } catch {
     return NextResponse.json(

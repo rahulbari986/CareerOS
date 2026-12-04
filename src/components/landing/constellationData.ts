@@ -14,9 +14,9 @@ export const CONSTELLATION_NODES: ConstellationNodeData[] = [
   {
     id: "goal",
     label: "CAREER GOAL",
-    tagline: "Target Direction",
+    tagline: "Target Role",
     description:
-      "Every skill check, learning block, build, and application aligns around the role you are working toward.",
+      "Aligns skills, learning, builds, and applications to your chosen goal.",
     route: "/profile?tab=discovery",
     position: [0, 0.05, 0],
     radius: 0.34,
@@ -26,9 +26,9 @@ export const CONSTELLATION_NODES: ConstellationNodeData[] = [
   {
     id: "skills",
     label: "Skills",
-    tagline: "1–5 Readiness Benchmarks",
+    tagline: "1–5 Benchmarks",
     description:
-      "Measure current strengths and expose exact technical and soft-skill gaps against your target career.",
+      "Measure current strengths and pinpoint exact gaps.",
     route: "/skills",
     position: [-2.05, 0.95, 0.45],
     radius: 0.19,
@@ -37,9 +37,9 @@ export const CONSTELLATION_NODES: ConstellationNodeData[] = [
   {
     id: "learning",
     label: "Learning",
-    tagline: "Study & Practice Studio",
+    tagline: "Study & Practice",
     description:
-      "Close priority gaps with curated resources, personal study notes, and practical coding or concept checks.",
+      "Close priority gaps with curated resources and hands-on drills.",
     route: "/learning",
     position: [-1.45, -1.05, 0.75],
     radius: 0.2,
@@ -48,9 +48,9 @@ export const CONSTELLATION_NODES: ConstellationNodeData[] = [
   {
     id: "roadmap",
     label: "Roadmap",
-    tagline: "90-Day Weekly Execution",
+    tagline: "90-Day Sprints",
     description:
-      "Turn gaps and weekly hours into three adaptive monthly phases of realistic daily tasks.",
+      "Turn gaps into weekly tasks across three monthly phases.",
     route: "/roadmap",
     position: [0.35, 1.48, -0.55],
     radius: 0.21,
@@ -59,9 +59,9 @@ export const CONSTELLATION_NODES: ConstellationNodeData[] = [
   {
     id: "projects",
     label: "Projects",
-    tagline: "Guided Build Workspace",
+    tagline: "Portfolio Builds",
     description:
-      "Convert theoretical skills into milestone-tracked builds anchored directly to your target stack.",
+      "Ship scoped projects mapped directly to missing skills.",
     route: "/projects",
     position: [1.95, 0.72, 0.55],
     radius: 0.2,
@@ -70,9 +70,9 @@ export const CONSTELLATION_NODES: ConstellationNodeData[] = [
   {
     id: "portfolio",
     label: "Portfolio",
-    tagline: "Verified Proof of Work",
+    tagline: "Proof of Work",
     description:
-      "Surface completed repositories, demos, and architecture notes as concrete evidence for roles.",
+      "Showcase completed builds, links, and architecture notes.",
     route: "/projects",
     position: [2.15, -0.82, -0.4],
     radius: 0.17,
@@ -81,9 +81,9 @@ export const CONSTELLATION_NODES: ConstellationNodeData[] = [
   {
     id: "opportunities",
     label: "Opportunities",
-    tagline: "Fit & Pipeline Tracker",
+    tagline: "Role Fit & Tracker",
     description:
-      "Evaluate internships, jobs, and hackathons honestly against your readiness and track follow-ups.",
+      "Check readiness fit and manage application follow-ups.",
     route: "/opportunities",
     position: [0.55, -1.42, -0.65],
     radius: 0.18,
@@ -92,9 +92,9 @@ export const CONSTELLATION_NODES: ConstellationNodeData[] = [
   {
     id: "agent",
     label: "AI Career Agent",
-    tagline: "Context-Aware Companion",
+    tagline: "Context Coach",
     description:
-      "Synthesizes every module in real time to recommend your Next Best Action, weekly plan, and prep.",
+      "Guides next actions, weekly plans, resumes, and interviews.",
     route: "/agent",
     position: [-0.25, -0.35, 1.65],
     radius: 0.23,

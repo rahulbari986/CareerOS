@@ -9,7 +9,6 @@ import {
   BarChart3,
   BookOpen,
   ExternalLink,
-  Loader2,
   Map,
   Plus,
   RefreshCw,
@@ -42,8 +41,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   EmptyState,
   LoadingCardSkeleton,
-  ModeBadge,
 } from "@/components/shared/StatusStates";
+import { ProfileEmptyGate } from "@/components/shared/ProfileRequiredBanner";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FieldError, INVALID_FIELD_CLASS } from "@/components/shared/FieldError";
 import { SkillCategoryBreakdown } from "@/components/skills/SkillGapCharts";
@@ -88,7 +87,8 @@ type SkillFilter = "all" | "high" | "technical" | "soft";
 export default function SkillGapAnalysisPage() {
   const {
     state,
-    aiMode,
+    isHydrated,
+    isProfileSet,
     setSkillGap,
     updateSkillProficiency,
     addSkillToProfileAndGap,
@@ -247,45 +247,43 @@ export default function SkillGapAnalysisPage() {
               <BarChart3 className="h-3.5 w-3.5 text-[#246B50]" />
               AI Skill Gap Analysis
             </span>
-            <ModeBadge mode={skillGap?.mode ?? aiMode} />
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold tracking-tight">
             Readiness for {state.profile.careerGoal || "Target Role"}
           </h1>
           <p className="text-sm text-[var(--muted-foreground)] max-w-2xl">
-            Compares {state.profile.name}&apos;s saved skills against real requirements for{" "}
+            Benchmarks saved skills for{" "}
             <strong className="text-[var(--foreground)]">
-              {state.profile.careerGoal || "your selected career"}
+              {state.profile.careerGoal || "your target role"}
             </strong>{" "}
-            on a 1–5 proficiency scale.
+            on a 1–5 scale.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <Link href="/roadmap">
-            <Button variant="outline" size="sm">
-              <Map className="h-4 w-4" />
+          <Button variant="outline" size="sm" pill effect="arrow" asChild>
+            <Link href="/roadmap">
+              <Map className="h-4 w-4" aria-hidden="true" />
               90-Day Roadmap
-            </Button>
-          </Link>
+            </Link>
+          </Button>
           <Button
+            variant="ai"
+            pill
+            effect="reset"
+            loading={loading}
             onClick={() => void handleRegenerateAnalysis()}
-            disabled={loading}
           >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Analyzing Skills...
-              </>
-            ) : (
-              <>
-                <RefreshCw className="h-4 w-4" />
-                Regenerate AI Analysis
-              </>
-            )}
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Regenerate AI Analysis
           </Button>
         </div>
       </header>
+
+      {isHydrated && !isProfileSet ? (
+        <ProfileEmptyGate moduleName="Skill Gap Analysis" />
+      ) : (
+        <>
 
       {/* Outdated Analysis Callout */}
       {skillGap?.isOutdated && (
@@ -405,7 +403,7 @@ export default function SkillGapAnalysisPage() {
                 Proficiency Radar (1–5 Scale)
               </CardTitle>
               <CardDescription>
-                Forest green shows your current rating; terracotta marks target career requirements.
+                Green = current level · Terracotta = target benchmark
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -419,7 +417,7 @@ export default function SkillGapAnalysisPage() {
                 Current vs. Required Skill Bars
               </CardTitle>
               <CardDescription>
-                Side-by-side proficiency gap across top evaluated technical and soft skills.
+                Current vs. required rating per skill.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -436,7 +434,7 @@ export default function SkillGapAnalysisPage() {
             Add a Skill to Your Profile &amp; Gap Tracker
           </CardTitle>
           <CardDescription>
-            Adding or updating a skill persists to your Student Profile and recalculates Dashboard readiness immediately.
+            Updates your profile and Dashboard score automatically.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -727,6 +725,8 @@ export default function SkillGapAnalysisPage() {
           }
         }}
       />
+        </>
+      )}
     </div>
   );
 }

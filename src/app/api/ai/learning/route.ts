@@ -11,6 +11,7 @@ import { buildLearningRecommendationsPrompt } from "@/services/ai/prompts";
 import {
   checkAIRateLimit,
   parseJsonBody,
+  requireAuthenticatedUser,
   sanitizeAIErrorReason,
 } from "@/services/ai/requestGuard";
 import { generateDemoLearningRecommendations } from "@/services/ai/demoFallbacks";
@@ -79,7 +80,10 @@ function buildVerifiedUrlSet(skillGap: SkillGapAnalysis | null): Set<string> {
 }
 
 export async function POST(request: NextRequest) {
-  const limited = checkAIRateLimit(request, "learning");
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return authResult.response;
+
+  const limited = checkAIRateLimit(request, "learning", authResult.email);
   if (limited) return limited;
 
   try {
@@ -277,7 +281,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           mode: "demo",
           ...fallback,
-          notice: `Live Gemini learning request fell back (${errMsg}). Showing Demo Mode sample recommendations.`,
+          notice: `AI learning synthesis fell back (${errMsg}). Showing built-in recommendations.`,
         });
       }
     }
@@ -297,8 +301,8 @@ export async function POST(request: NextRequest) {
       ...fallback,
       notice:
         mode === "live"
-          ? "Live Gemini response was incomplete. Showing Demo Mode sample recommendations."
-          : "Running in Demo Mode (configure GEMINI_API_KEY in .env.local for live Gemini recommendations).",
+          ? "AI learning response was incomplete. Showing built-in recommendations."
+          : undefined,
     });
   } catch {
     return NextResponse.json(

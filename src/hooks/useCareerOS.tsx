@@ -6,8 +6,10 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { SessionContext } from "next-auth/react";
 import type {
   AIMode,
   AIRecommendation,
@@ -39,8 +41,9 @@ import type {
   StudentProfile,
   WeeklyActionPlan,
 } from "@/types/career";
-import { careerStorageRepo } from "@/services/storage/localStorageRepo";
-import { createDemoState } from "@/services/storage/demoData";
+import { LocalStorageRepository } from "@/services/storage/localStorageRepo";
+import { createEmptyUserState } from "@/services/storage/emptyState";
+import { getMissingProfileFields } from "@/utils/profileCompleteness";
 import {
   applyApplicationStatusToState,
   applyPersonalRoadmapTaskToState,
@@ -64,6 +67,11 @@ interface CareerOSContextValue {
   nextBestAction: NextBestAction;
   nextLearningAction: NextBestAction;
   isHydrated: boolean;
+  isProfileSet: boolean;
+  missingProfileFields: string[];
+  userEmail?: string;
+  userImage?: string;
+  dbNotice: string | null;
   aiMode: AIMode;
   resetCounter: number;
   updateProfile: (profile: StudentProfile) => void;
@@ -254,21 +262,89 @@ interface CareerOSContextValue {
 }
 
 const CareerOSContext = createContext<CareerOSContextValue | null>(null);
+const localCacheRepo = new LocalStorageRepository();
 
 export function CareerOSProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<CareerOSState>(() => createDemoState());
+  const sessionCtx = useContext(SessionContext);
+  const session = sessionCtx?.data ?? null;
+  const sessionStatus = sessionCtx?.status ?? "unauthenticated";
+  const sessionEmail = session?.user?.email?.toLowerCase().trim() || undefined;
+  const sessionName = session?.user?.name?.trim() || "";
+  const sessionImage = session?.user?.image || undefined;
+
+  const [state, setState] = useState<CareerOSState>(() =>
+    createEmptyUserState()
+  );
   const [isHydrated, setIsHydrated] = useState(false);
   const [aiMode, setAiMode] = useState<AIMode>("demo");
+  const [dbNotice, setDbNotice] = useState<string | null>(null);
   const [resetCounter, setResetCounter] = useState(0);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let active = true;
 
     async function hydrate() {
-      const loaded = await careerStorageRepo.loadState();
-      if (!active) return;
-      setState(loaded);
-      setIsHydrated(true);
+      if (sessionStatus === "loading") return;
+
+      if (!sessionEmail) {
+        if (active) {
+          setState(createEmptyUserState());
+          setIsHydrated(true);
+        }
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/workspace", { cache: "no-store" });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            configured?: boolean;
+            code?: string;
+            workspace?: CareerOSState;
+          };
+          if (data.workspace) {
+            if (active) {
+              setState(data.workspace);
+              setDbNotice(null);
+            }
+            await localCacheRepo.saveState(data.workspace, sessionEmail);
+          } else {
+            const cached = await localCacheRepo.loadState(sessionEmail);
+            const merged: CareerOSState = {
+              ...cached,
+              profile: {
+                ...cached.profile,
+                email: sessionEmail,
+                name: cached.profile.name || sessionName,
+                image: sessionImage ?? cached.profile.image,
+              },
+            };
+            if (active) {
+              setState(merged);
+              if (data.code === "DB_NOT_CONFIGURED") {
+                setDbNotice(
+                  "MongoDB is not configured yet (MONGODB_URI missing in .env.local). Saving locally for this Google account until connected."
+                );
+              }
+            }
+          }
+        } else {
+          const cached = await localCacheRepo.loadState(sessionEmail);
+          if (active) {
+            setState(cached);
+          }
+        }
+      } catch {
+        const cached = await localCacheRepo.loadState(sessionEmail);
+        if (active) {
+          setState(cached);
+        }
+      }
+
+      if (active) {
+        setIsHydrated(true);
+      }
 
       try {
         const res = await fetch("/api/ai/status");
@@ -279,7 +355,7 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } catch {
-        // Keep demo mode status if status check fails
+        // Ignore status probe error cleanly
       }
     }
 
@@ -287,37 +363,80 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [sessionEmail, sessionName, sessionImage, sessionStatus]);
+
+  const syncWorkspaceRemote = useCallback(
+    async (next: CareerOSState) => {
+      if (!sessionEmail) return;
+      try {
+        const res = await fetch("/api/workspace", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ workspace: next }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { code?: string };
+          if (data.code === "DB_NOT_CONFIGURED") {
+            setDbNotice(
+              "MongoDB is not configured yet (MONGODB_URI missing in .env.local). Saving locally for this Google account until connected."
+            );
+          } else {
+            setDbNotice(null);
+          }
+        }
+      } catch {
+        // Keep local cache intact cleanly if offline
+      }
+    },
+    [sessionEmail]
+  );
 
   const persistUpdate = useCallback(
-    (updater: (prev: CareerOSState) => CareerOSState) => {
+    (
+      updater: (prev: CareerOSState) => CareerOSState,
+      immediate = false
+    ) => {
       setState((prev) => {
         const next = updater(prev);
-        void careerStorageRepo.saveState(next);
+        void localCacheRepo.saveState(next, sessionEmail);
+        if (sessionEmail) {
+          if (saveTimerRef.current) {
+            clearTimeout(saveTimerRef.current);
+            saveTimerRef.current = null;
+          }
+          if (immediate) {
+            void syncWorkspaceRemote(next);
+          } else {
+            saveTimerRef.current = setTimeout(() => {
+              void syncWorkspaceRemote(next);
+            }, 300);
+          }
+        }
         return next;
       });
     },
-    []
+    [sessionEmail, syncWorkspaceRemote]
   );
 
   const updateProfile = useCallback(
     (profile: StudentProfile) => {
-      persistUpdate((prev) => {
-        const allSkills = [...profile.technicalSkills, ...profile.softSkills];
-        const skillMap = new Map(
-          allSkills.map((s) => [s.name.toLowerCase(), s])
-        );
+      persistUpdate(
+        (prev) => {
+          const allSkills = [...profile.technicalSkills, ...profile.softSkills];
+          const skillMap = new Map(
+            allSkills.map((s) => [s.name.toLowerCase(), s])
+          );
 
-        let nextSkillGap = prev.skillGap;
-        if (prev.skillGap) {
-          const updatedItems = prev.skillGap.items.map((item) => {
-            const match = skillMap.get(item.skill.toLowerCase());
-            if (!match) return item;
-            return {
-              ...item,
-              currentLevel: match.proficiency,
-              status: computeSkillStatus(match.proficiency, item.requiredLevel),
-            };
+          let nextSkillGap = prev.skillGap;
+          if (prev.skillGap) {
+            const updatedItems = prev.skillGap.items.map((item) => {
+              const match = skillMap.get(item.skill.toLowerCase());
+              if (!match) return item;
+              return {
+                ...item,
+                currentLevel: match.proficiency,
+                status: computeSkillStatus(match.proficiency, item.requiredLevel),
+              };
           });
 
           nextSkillGap = recalculateSkillGap({
@@ -342,7 +461,7 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
             isOutdated: true,
           })),
         };
-      });
+      }, true);
     },
     [persistUpdate]
   );
@@ -464,47 +583,72 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
           updatedAt: new Date().toISOString(),
         };
 
-        let nextSkillGap = prev.skillGap;
-        if (prev.skillGap) {
-          const existsInGap = prev.skillGap.items.some(
-            (i) => i.skill.toLowerCase() === lower
-          );
-          const requiredRating = 4;
-          const requiredLevel = ratingToLevel(requiredRating);
-          const nextItems = existsInGap
-            ? prev.skillGap.items.map((i) =>
-                i.skill.toLowerCase() === lower
-                  ? { ...i, currentLevel: level, category }
-                  : i
-              )
-            : [
-                ...prev.skillGap.items,
-                {
-                  skill: trimmed,
-                  category,
-                  currentLevel: level,
-                  requiredLevel,
-                  currentRating: clampedRating,
-                  requiredRating,
-                  gapScore: Math.max(0, requiredRating - clampedRating),
-                  status: computeSkillStatus(level, requiredLevel),
-                  priority:
-                    requiredRating - clampedRating >= 2
-                      ? ("high" as const)
-                      : ("medium" as const),
-                  reasonForImportance: `Added to track readiness in ${trimmed} for ${prev.profile.careerGoal}.`,
-                  recommendedLearningAction: `Practice applying ${trimmed} inside a portfolio project.`,
-                  resources: [],
-                },
-              ];
+        const requiredRating = 4;
+        const requiredLevel = ratingToLevel(requiredRating);
+        const buildDefaultGapItem = (
+          name: string,
+          skillCat: "technical" | "soft",
+          skillLevel: number
+        ) => {
+          const rating = Math.max(1, Math.min(5, Math.round(skillLevel / 20)));
+          return {
+            skill: name,
+            category: skillCat,
+            currentLevel: skillLevel,
+            requiredLevel,
+            currentRating: rating,
+            requiredRating,
+            gapScore: Math.max(0, requiredRating - rating),
+            status: computeSkillStatus(skillLevel, requiredLevel),
+            priority:
+              requiredRating - rating >= 2
+                ? ("high" as const)
+                : ("medium" as const),
+            reasonForImportance: `Added to track readiness in ${name} for ${prev.profile.careerGoal || "your target role"}.`,
+            recommendedLearningAction: `Practice applying ${name} inside a portfolio project.`,
+            resources: [],
+          };
+        };
 
-          nextSkillGap = recalculateSkillGap({
-            ...prev.skillGap,
-            isOutdated: true,
-            outdatedReason: `Added "${trimmed}" — regenerate AI analysis to calibrate target benchmark.`,
-            items: nextItems,
-          });
-        }
+        const baseSkillGap: SkillGapAnalysis = prev.skillGap ?? {
+          targetCareer: prev.profile.careerGoal || "Target Role",
+          readinessScore: 0,
+          summary: `Skill readiness breakdown for ${prev.profile.careerGoal || "your profile"}.`,
+          generatedAt: new Date().toISOString(),
+          mode: "demo",
+          isOutdated: true,
+          outdatedReason:
+            "Run AI Analysis to benchmark required levels for your target career.",
+          items: [
+            ...nextProfile.technicalSkills.map((s) =>
+              buildDefaultGapItem(s.name, "technical", s.proficiency)
+            ),
+            ...nextProfile.softSkills.map((s) =>
+              buildDefaultGapItem(s.name, "soft", s.proficiency)
+            ),
+          ],
+        };
+
+        const existsInGap = baseSkillGap.items.some(
+          (i) => i.skill.toLowerCase() === lower
+        );
+        const nextItems = existsInGap
+          ? baseSkillGap.items.map((i) =>
+              i.skill.toLowerCase() === lower
+                ? { ...i, currentLevel: level, category }
+                : i
+            )
+          : [
+              ...baseSkillGap.items,
+              buildDefaultGapItem(trimmed, category, level),
+            ];
+
+        const nextSkillGap = recalculateSkillGap({
+          ...baseSkillGap,
+          isOutdated: true,
+          outdatedReason: `Added "${trimmed}" — regenerate AI analysis to calibrate target benchmark.`,
+          items: nextItems,
+        });
 
         const nextRoadmap = prev.roadmap
           ? {
@@ -536,7 +680,7 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
             isOutdated: true,
           })),
         };
-      });
+      }, true);
     },
     [persistUpdate]
   );
@@ -597,7 +741,7 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
             isOutdated: true,
           })),
         };
-      });
+      }, true);
     },
     [persistUpdate]
   );
@@ -1532,10 +1676,32 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetDemoData = useCallback(async () => {
-    const fresh = await careerStorageRepo.resetToDemo();
+    let fresh = createEmptyUserState({
+      email: sessionEmail,
+      name: sessionName,
+      image: sessionImage,
+    });
+    if (sessionEmail) {
+      try {
+        const res = await fetch("/api/workspace", { method: "DELETE" });
+        if (res.ok) {
+          const data = (await res.json()) as { workspace?: CareerOSState };
+          if (data.workspace) fresh = data.workspace;
+        }
+      } catch {
+        // Ignore network error and clear local cache
+      }
+    }
+    await localCacheRepo.saveState(fresh, sessionEmail);
     setState(fresh);
     setResetCounter((c) => c + 1);
-  }, []);
+  }, [sessionEmail, sessionName, sessionImage]);
+
+  const missingProfileFields = useMemo(
+    () => getMissingProfileFields(state.profile),
+    [state.profile]
+  );
+  const isProfileSet = missingProfileFields.length === 0;
 
   const metrics = useMemo(() => deriveDashboardMetrics(state), [state]);
   const nextBestAction = useMemo(() => deriveNextBestAction(state), [state]);
@@ -1884,6 +2050,11 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
       nextBestAction,
       nextLearningAction,
       isHydrated,
+      isProfileSet,
+      missingProfileFields,
+      userEmail: sessionEmail || state.profile.email,
+      userImage: sessionImage || state.profile.image,
+      dbNotice,
       aiMode,
       resetCounter,
       updateProfile,
@@ -1946,6 +2117,11 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
       nextBestAction,
       nextLearningAction,
       isHydrated,
+      isProfileSet,
+      missingProfileFields,
+      sessionEmail,
+      sessionImage,
+      dbNotice,
       aiMode,
       resetCounter,
       updateProfile,

@@ -31,14 +31,14 @@ function ProfilePageContent() {
             Student Profile &amp; Career Discovery
           </p>
           <h1 className="font-editorial text-3xl font-semibold tracking-tight">
-            {state.profile.name}
+            {state.profile.name || "Your Profile"}
           </h1>
           <p className="text-sm text-[var(--muted-foreground)]">
-            Configure your academic profile, skill ratings, and target career path.
+            Set your education, skills, and target role.
           </p>
         </div>
         <Badge variant="default" className="w-fit">
-          Active Goal: {state.profile.careerGoal}
+          Active Goal: {state.profile.careerGoal || "Not set yet"}
         </Badge>
       </header>
 
@@ -55,10 +55,14 @@ function ProfilePageContent() {
         </TabsList>
 
         <TabsContent value="onboarding">
-          <ProfileOnboardingForm
-            key={`${resetCounter}-${isHydrated ? "hydrated" : "boot"}`}
-            onGoToDiscovery={() => setTab("discovery")}
-          />
+          {!isHydrated ? (
+            <LoadingCardSkeleton rows={6} />
+          ) : (
+            <ProfileOnboardingForm
+              key={String(resetCounter)}
+              onGoToDiscovery={() => setTab("discovery")}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="discovery">

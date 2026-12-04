@@ -7,10 +7,7 @@ import { AppShell } from "@/components/layout/AppShell";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0B0E0B" },
-    { media: "(prefers-color-scheme: light)", color: "#F7F6F2" },
-  ],
+  themeColor: "#FAF9F3",
 };
 
 const siteOrigin =
@@ -19,10 +16,10 @@ const siteOrigin =
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
     : process.env.VERCEL_URL
       ? `https://${process.env.VERCEL_URL}`
-      : undefined);
+      : "http://localhost:3000");
 
 export const metadata: Metadata = {
-  ...(siteOrigin ? { metadataBase: new URL(siteOrigin) } : {}),
+  metadataBase: new URL(siteOrigin),
   title: "CareerOS AI — From Career Confusion to Career Clarity",
   description:
     "Discover your strengths, analyse skill gaps, build a personalised career roadmap, develop projects and prepare for opportunities with CareerOS AI.",
@@ -60,7 +57,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body suppressHydrationWarning className="careeros-bg font-sans antialiased">
         <ThemeProvider>
           <CareerOSProvider>

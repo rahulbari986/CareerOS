@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { parseSafeHttpUrl } from "@/lib/utils";
 import { isValidHttpUrl, isValidIsoDate } from "@/utils/validation";
+import { isProfileComplete } from "@/utils/profileCompleteness";
+import { createEmptyUserState } from "@/services/storage/emptyState";
 import {
   LocalStorageRepository,
   sanitizeLoadedCareerOSState,
 } from "@/services/storage/localStorageRepo";
-import { createDemoState } from "@/services/storage/demoData";
 
-describe("URL & date validation utilities", () => {
+describe("URL, date & profile completeness utilities", () => {
   it("accepts only safe http/https URLs", () => {
     expect(isValidHttpUrl("https://github.com/vercel/next.js")).toBe(true);
     expect(isValidHttpUrl("http://localhost:5000")).toBe(true);
@@ -29,18 +30,34 @@ describe("URL & date validation utilities", () => {
     expect(isValidIsoDate("invalid")).toBe(false);
     expect(isValidIsoDate("2026-99-99")).toBe(false);
   });
+
+  it("marks empty user profiles as incomplete until core details are filled", () => {
+    const empty = createEmptyUserState({
+      email: "alex@gmail.com",
+      name: "Alex Roy",
+    });
+    expect(isProfileComplete(empty.profile)).toBe(false);
+
+    empty.profile.degree = "B.Tech";
+    empty.profile.branch = "CSE";
+    empty.profile.careerGoal = "AI Engineer";
+    empty.profile.technicalSkills = [
+      { name: "TypeScript", proficiency: 75, category: "technical" },
+    ];
+    expect(isProfileComplete(empty.profile)).toBe(true);
+  });
 });
 
-describe("LocalStorage sanitization & repository recovery", () => {
-  it("falls back to clean demo state on primitive or invalid JSON inputs", () => {
-    const recoveredNull = sanitizeLoadedCareerOSState(null);
-    expect(recoveredNull.profile.name.length).toBeGreaterThan(0);
+describe("LocalStorage sanitization & per-email clean empty recovery", () => {
+  it("recovers cleanly to empty state on primitive or invalid JSON inputs", () => {
+    const recoveredNull = sanitizeLoadedCareerOSState(null, "user@gmail.com");
+    expect(recoveredNull.profile.email).toBe("user@gmail.com");
+    expect(recoveredNull.profile.careerGoal).toBe("");
+    expect(recoveredNull.projects).toEqual([]);
+    expect(recoveredNull.opportunities).toEqual([]);
 
-    const recoveredArray = sanitizeLoadedCareerOSState(["bad"]);
-    expect(recoveredArray.projects.length).toBeGreaterThan(0);
-
-    const missingName = sanitizeLoadedCareerOSState({ profile: { name: "   " } });
-    expect(missingName.profile.name).toBe(createDemoState().profile.name);
+    const recoveredArray = sanitizeLoadedCareerOSState(["bad"], "user@gmail.com");
+    expect(recoveredArray.projects).toEqual([]);
   });
 
   it("sanitizes corrupted nested arrays and clamps out-of-range proficiencies", () => {
@@ -61,19 +78,20 @@ describe("LocalStorage sanitization & repository recovery", () => {
       streakDays: -42,
     };
 
-    const sanitized = sanitizeLoadedCareerOSState(corrupted);
+    const sanitized = sanitizeLoadedCareerOSState(corrupted, "riya@gmail.com");
     expect(sanitized.profile.name).toBe("Riya Sharma");
+    expect(sanitized.profile.email).toBe("riya@gmail.com");
     expect(sanitized.profile.educationLevel).toBe("Undergraduate");
     expect(sanitized.profile.subjects).toEqual(["OS"]);
     expect(sanitized.profile.technicalSkills).toEqual([
       { name: "TypeScript", proficiency: 100, category: "technical" },
     ]);
-    expect(Array.isArray(sanitized.projects)).toBe(true);
+    expect(sanitized.projects).toEqual([]);
     expect(sanitized.learningResources).toEqual([]);
     expect(sanitized.streakDays).toBe(0);
   });
 
-  describe("browser localStorage round-trip with corrupted storage", () => {
+  describe("browser localStorage round-trip scoped by email", () => {
     const store = new Map<string, string>();
 
     beforeEach(() => {
@@ -92,25 +110,25 @@ describe("LocalStorage sanitization & repository recovery", () => {
     });
 
     it("recovers cleanly when localStorage contains malformed JSON", async () => {
-      store.set("careeros_ai_state_v1", "{corrupted-json");
+      store.set("careeros_ai_state_v2_alex@gmail.com", "{corrupted-json");
       const repo = new LocalStorageRepository();
-      const loaded = await repo.loadState();
-      expect(loaded.profile.name.length).toBeGreaterThan(0);
+      const loaded = await repo.loadState("alex@gmail.com");
+      expect(loaded.projects).toEqual([]);
+      expect(loaded.profile.careerGoal).toBe("");
     });
 
-    it("persists saved updates and resets back to demo state", async () => {
+    it("persists saved updates and resets back to clean empty state", async () => {
       const repo = new LocalStorageRepository();
-      const initial = await repo.loadState();
+      const initial = await repo.loadState("alex@gmail.com");
       initial.profile.careerGoal = "Cloud Platform Engineer";
-      const prevAppsCount = initial.applications.length;
-      await repo.saveState(initial);
+      await repo.saveState(initial, "alex@gmail.com");
 
-      const reloaded = await repo.loadState();
+      const reloaded = await repo.loadState("alex@gmail.com");
       expect(reloaded.profile.careerGoal).toBe("Cloud Platform Engineer");
-      expect(reloaded.applications.length).toBe(prevAppsCount);
 
-      const reset = await repo.resetToDemo();
-      expect(reset.profile.careerGoal).not.toBe("Cloud Platform Engineer");
+      const reset = await repo.resetToDemo("alex@gmail.com");
+      expect(reset.profile.careerGoal).toBe("");
+      expect(reset.projects).toEqual([]);
     });
   });
 });
