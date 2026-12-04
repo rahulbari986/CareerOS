@@ -119,13 +119,11 @@ describe("AI API route integration & negative handling (Demo Mode)", () => {
     const assessRes = await assessPost(
       makeReq("/api/ai/assess", JSON.stringify({ profile: demo.profile }), "198.51.100.81")
     );
-    expect(assessRes.status).toBe(200);
+    expect(assessRes.status).toBe(503);
     const assessJson = (await assessRes.json()) as {
-      mode: string;
-      recommendations: unknown[];
+      error: string;
     };
-    expect(assessJson.mode).toBe("demo");
-    expect(assessJson.recommendations.length).toBe(3);
+    expect(assessJson.error).toContain("Live Gemini AI is not configured");
 
     const gapRes = await skillGapPost(
       makeReq(
